@@ -285,6 +285,7 @@ pnpm --filter @ecom/api test                     # jest: refund-math، gateway-r
 | لاگین توکن خالی برمی‌گرداند | `.env` نیست یا secretها خالی‌اند | ساخت `.env` و **ری‌استارت API** |
 | `EADDRINUSE :4000` | نسخهٔ قبلی API زنده است | بستن پروسهٔ پورت (پایین) |
 | `Cannot find module './app.module'` | بیلد incremental کهنه | حذف `apps/api/dist` و `tsconfig.tsbuildinfo` سپس build |
+| `401 Invalid credentials` در ورود ادمین | ایمیل/رمز با کاربر seed‌شده یکی نیست، یا API به دیتابیس دیگری وصل است | `pnpm user:list` ببینید چه ایمیلی وجود دارد؛ سپس `pnpm db:seed` (ادمین از `ADMIN_BOOTSTRAP_EMAIL` ساخته/بازنشانی می‌شود) یا `pnpm user:passwd --email=… --password=…` |
 | `403 Account temporarily locked` | قفل بعد از رمز اشتباه | `pnpm user:unlock` |
 | پیام‌ها در صف می‌مانند | worker خاموش یا فاصله زیاد | `NOTIFICATIONS_INTERVAL_MS` را چک کن یا از پنل «پردازش صف» |
 | `429 RATE_LIMITED` | محدودیت نرخ همان مسیر | هدرهای `retry-after` را ببین؛ جدول `RateLimitCounter` |

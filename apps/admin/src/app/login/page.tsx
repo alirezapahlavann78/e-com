@@ -46,7 +46,9 @@ export default function AdminLogin() {
       } else if (code === "INVALID_CREDENTIALS") {
         const left = Number(apiError?.payload?.remainingAttempts ?? 0);
         setError("ایمیل یا رمز عبور نادرست است.");
-        if (left > 0) setHint(`تا قفل شدن حساب ${left} تلاش دیگر باقی مانده است.`);
+        const devHint = typeof apiError?.payload?.hint === "string" ? apiError.payload.hint : "";
+        if (devHint) setHint(devHint);
+        else if (left > 0) setHint(`تا قفل شدن حساب ${left} تلاش دیگر باقی مانده است.`);
       } else {
         setError(apiError?.message ?? "ورود ناموفق بود. اتصال سرور (API) و مقدار DATABASE_URL را بررسی کنید.");
       }
