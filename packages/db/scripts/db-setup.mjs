@@ -162,24 +162,49 @@ async function main() {
   }
 
   const schemaSource = readFileSync(schemaPath, "utf8");
-  const ddl = schemaToSql(schemaSource);
-  const statements = ddl
+  const statements = schemaToSql(schemaSource)
     .split(/;\n/)
     .map((s) => s.trim())
     .filter(Boolean);
 
-  let applied = 0;
-  for (const statement of statements) {
-    try {
-      await client.query(statement);
-      applied += 1;
-    } catch (error) {
-      if (error.code === "42P07" || error.code === "42710" || error.code === "42P16") continue; // already exists
-      console.error("✖ failed statement:\n", statement.slice(0, 400));
-      throw error;
+  // Order matters on an existing database: a foreign key or index can reference a
+  // column that an older install never created (e.g. `Refund.paymentId` added in a
+  // later schema). Applying those statements before `repairDrift` fails with
+  // `42703 column ... does not exist`, so tables/types go first, then drift is
+  // repaired, and only then constraints and indexes are applied.
+  const isTableDdl = (statement) => /^CREATE\s+(TABLE|TYPE)\b/i.test(statement);
+  const tableStatements = statements.filter(isTableDdl);
+  const dependentStatements = statements.filter((statement) => !isTableDdl(statement));
+
+  const IGNORABLE = new Set(["42P07", "42710", "42P16"]); // relation/object already exists
+
+  const runStatements = async (list) => {
+    let applied = 0;
+    let skipped = 0;
+    for (const statement of list) {
+      try {
+        await client.query(statement);
+        applied += 1;
+      } catch (error) {
+        if (IGNORABLE.has(error.code)) {
+          skipped += 1;
+          continue;
+        }
+        console.error("✖ failed statement:\n", statement.slice(0, 400));
+        if (error.code === "42703") {
+          console.error(
+            "\n  This database is missing a column the statement needs (schema drift that could not be\n" +
+              "  repaired automatically). Rebuild it with `pnpm db:reset`, or point DATABASE_URL at a\n" +
+              "  fresh database and run `pnpm db:setup && pnpm db:seed`.\n",
+          );
+        }
+        throw error;
+      }
     }
-  }
-  console.log(`✔ database schema ready (${applied}/${statements.length} statements)`);
+    return { applied, skipped };
+  };
+
+  const tables = await runStatements(tableStatements);
 
   const { added, warnings } = await repairDrift(client, schemaSource);
   if (added.length) {
@@ -189,6 +214,15 @@ async function main() {
     console.log("✔ no schema drift detected");
   }
   for (const warning of warnings) console.warn(`⚠ ${warning}`);
+
+  const dependents = await runStatements(dependentStatements);
+  const applied = tables.applied + dependents.applied;
+  const skipped = tables.skipped + dependents.skipped;
+  console.log(
+    `✔ database schema ready (${applied + skipped}/${statements.length} statements${
+      skipped ? `, ${skipped} already present` : ""
+    })`,
+  );
 
   const encoding = await client.query("SHOW client_encoding");
   console.log(`✔ client encoding: ${encoding.rows[0].client_encoding}`);
