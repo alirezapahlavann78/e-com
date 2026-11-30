@@ -280,6 +280,7 @@ pnpm --filter @ecom/api test                     # jest: refund-math، gateway-r
 | `ECONNREFUSED 127.0.0.1:55432` | دیتابیس روشن نیست | `pnpm db:local` در ترمینال جدا |
 | `22P05 ... WIN1252` | کلاستر با انکودینگ ویندوز ساخته شده | `pnpm db:reset` یا `pnpm db:local:fresh` |
 | `P2022` / `column ... does not exist` | دیتابیس از schema عقب است | `pnpm db:generate && pnpm --filter @ecom/db build && pnpm db:setup` |
+| `column "paymentId" referenced in foreign key constraint does not exist` هنگام `db:setup` | دیتابیس قدیمی است و جدولش (مثلاً `Refund`) ستون تازهٔ schema را ندارد | دیتابیس را از نو بسازید: `pnpm db:reset && pnpm db:seed` — یا اگر داده مهم است، اول `ALTER TABLE "Refund" ADD COLUMN "paymentId" TEXT;` و بعد `pnpm db:setup`. از نسخهٔ فعلی، `db:setup` خودش این ستون‌ها را قبل از کلیدهای خارجی تعمیر می‌کند. |
 | `relation "User" does not exist` | جدول‌ها ساخته نشده‌اند | `pnpm db:setup && pnpm db:seed` |
 | لاگین توکن خالی برمی‌گرداند | `.env` نیست یا secretها خالی‌اند | ساخت `.env` و **ری‌استارت API** |
 | `EADDRINUSE :4000` | نسخهٔ قبلی API زنده است | بستن پروسهٔ پورت (پایین) |
