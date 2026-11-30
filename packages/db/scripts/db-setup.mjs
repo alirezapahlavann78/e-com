@@ -232,5 +232,27 @@ async function main() {
 
 main().catch((error) => {
   console.error(`\n✖ ${error.message ?? error}\n`);
+  if (error?.code === "ECONNREFUSED") {
+    const target = (() => {
+      try {
+        const parsed = new URL(process.env.DATABASE_URL ?? "");
+        return `${parsed.hostname}:${parsed.port || 5432}`;
+      } catch {
+        return "the database host";
+      }
+    })();
+    console.error(
+      [
+        `  No PostgreSQL server is listening on ${target}.`,
+        "",
+        "  Start one of:",
+        "    pnpm db:local                                   # bundled Postgres on 55432 (keep this terminal open)",
+        "    docker compose -f infra/docker-compose.yml up -d # Docker Postgres on 5432",
+        "",
+        "  Then re-run: pnpm db:setup && pnpm db:seed",
+        "",
+      ].join("\n"),
+    );
+  }
   process.exit(1);
 });
