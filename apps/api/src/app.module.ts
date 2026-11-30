@@ -31,11 +31,13 @@ import { PaymentsModule } from "./payments/payments.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "./common/guards/permissions.guard";
 import { RateLimitGuard } from "./common/guards/rate-limit.guard";
+import { RateLimitModule } from "./common/rate-limit.module";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ["../../.env", ".env"] }),
     PrismaModule,
+    RateLimitModule,
     AuditModule,
     AuthModule,
     UsersModule,

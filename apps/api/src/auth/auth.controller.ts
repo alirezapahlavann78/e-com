@@ -5,6 +5,7 @@ import { AuthService } from "./auth.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RefreshDto } from "./dto/refresh.dto";
+import { ForgotPasswordDto, ResetPasswordDto } from "./dto/password.dto";
 import { Public } from "../common/decorators/public.decorator";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { CurrentUser, type AuthUser } from "../common/decorators/current-user.decorator";
@@ -35,6 +36,18 @@ export class AuthController {
   @ApiBearerAuth() @UseGuards(JwtAuthGuard) @RateLimit(10, 60_000)
   @Post("request-email-verification")
   requestEmailVerification(@CurrentUser() user: AuthUser, @Req() req: Request) { return this.auth.requestEmailVerification(user.id, this.meta(req)); }
+
+  @Public() @RateLimit(5, 60_000)
+  @Post("forgot-password")
+  forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
+    return this.auth.forgotPassword(dto.email, this.meta(req));
+  }
+
+  @Public() @RateLimit(10, 60_000)
+  @Post("reset-password")
+  resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
+    return this.auth.resetPassword(dto.token, dto.password, this.meta(req));
+  }
 
   @Public() @RateLimit(20, 60_000)
   @Post("logout")

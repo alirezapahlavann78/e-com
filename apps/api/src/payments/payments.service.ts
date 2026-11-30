@@ -4,7 +4,15 @@ import type { Order, Payment, Prisma } from "@ecom/db";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notifications.service";
 import { PaymentGatewayFactory } from "./payment-gateway.factory";
+import { fitsWithinRemaining, normalizeRefundAmount, refundableSummary } from "./refund-math";
 import { PaymentGatewayError, type PaymentProviderName } from "./payment-gateway";
+
+/** `qa18@example.com` → `q***@example.com` (public status endpoint is unauthenticated). */
+function maskEmail(email: string) {
+  const [local, domain] = email.split("@");
+  if (!domain) return "***";
+  return `${(local ?? "").slice(0, 1)}***@${domain}`;
+}
 
 type FinalizeInput = {
   paymentId: string;
@@ -146,6 +154,13 @@ export class PaymentsService {
    * dead end.
    */
   async handleCallback(provider: PaymentProviderName, query: { authority?: string; status?: string; refId?: string }) {
+    // The sandbox driver confirms through POST /payments/sandbox/complete (the
+    // customer presses a button). Allowing it here would let anyone holding the
+    // redirect URL mark an order paid with a plain GET.
+    if (provider !== "ZARINPAL") {
+      this.logger.warn(`Rejected callback for provider ${provider}`);
+      return { redirectUrl: await this.resultUrl("", "failed") };
+    }
     const authority = query.authority?.trim();
     if (!authority) return { redirectUrl: await this.resultUrl("", "failed") };
 
@@ -307,7 +322,7 @@ export class PaymentsService {
       paymentStatus: order.paymentStatus,
       total: Number(order.total),
       currency: order.currency,
-      email: order.email,
+      email: maskEmail(order.email),
       placedAt: order.placedAt,
       items: order.items.map((item) => ({ ...item, totalPrice: Number(item.totalPrice) })),
       payment: payment
@@ -358,8 +373,209 @@ export class PaymentsService {
   }
 
   async adminConfig() {
-    const { config } = await this.factory.gateway();
-    return config;
+    const { gateway, config } = await this.factory.gateway();
+    return {
+      ...config,
+      refund: {
+        gatewaySupported: gateway.refundSupported,
+        hint: gateway.refundSupported
+          ? "بازپرداخت از طریق درگاه انجام می‌شود."
+          : "درگاه انتخابی API بازپرداخت ندارد؛ بازپرداخت را در پنل درگاه انجام دهید و با روش «دستی» ثبت کنید.",
+      },
+    };
+  }
+
+  /**
+   * Refund entry point for the admin panel.
+   *
+   * `GATEWAY` asks the provider to move the money (only drivers with
+   * `refundSupported` can); `MANUAL` records a bank transfer the operator made
+   * in the provider panel; `STORE_CREDIT` records credit without a bank move.
+   * Partial refunds keep the order PAID and only flip it to REFUNDED once the
+   * refunded total covers the payment.
+   */
+  async refund(
+    orderId: string,
+    input: {
+      amount: number;
+      method?: "GATEWAY" | "MANUAL" | "STORE_CREDIT";
+      reason?: string;
+      reference?: string;
+      returnRequestId?: string;
+    },
+    actor?: { id?: string; email?: string },
+  ) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { payments: { orderBy: { createdAt: "desc" } }, refunds: true, items: true },
+    });
+    if (!order) throw new NotFoundException("Order not found");
+    const payment = order.payments.find((item) => item.status === "PAID" || item.status === "REFUNDED");
+    if (!payment) {
+      throw new BadRequestException("این سفارش تراکنش پرداخت‌شده ندارد؛ بازپرداخت فقط برای سفارش پرداخت‌شده ممکن است.");
+    }
+
+    const method = input.method ?? "GATEWAY";
+    const amount = normalizeRefundAmount(input.amount);
+    if (amount === null) throw new BadRequestException("مبلغ بازپرداخت معتبر نیست.");
+
+    const { refunded: alreadyRefunded, remaining } = refundableSummary(payment.amount, order.refunds);
+    if (!fitsWithinRemaining(amount, remaining)) {
+      throw new BadRequestException(`مبلغ بازپرداخت از ماندهٔ قابل برگشت (${remaining.toLocaleString("fa-IR")} تومان) بیشتر است.`);
+    }
+
+    let status: "PROCESSED" | "FAILED" = "PROCESSED";
+    let providerRef = input.reference?.trim() || null;
+    let failureReason: string | null = null;
+    let raw: Record<string, unknown> = { method, reference: providerRef };
+
+    if (method === "GATEWAY") {
+      const gateway = await this.factory.gatewayFor(payment.provider === "ZARINPAL" ? "ZARINPAL" : "SANDBOX");
+      if (!gateway.refundSupported || !gateway.refund) {
+        throw new BadRequestException(
+          "درگاه فعلی API بازپرداخت ندارد؛ بازپرداخت را در پنل درگاه انجام دهید و با روش «دستی» ثبت کنید.",
+        );
+      }
+      const result = await gateway.refund({
+        authority: payment.authority ?? "",
+        amount,
+        currency: payment.currency,
+        refId: payment.refId ?? undefined,
+        reason: input.reason,
+      });
+      raw = result.raw;
+      if (result.status === "PROCESSED") {
+        providerRef = result.refId ?? providerRef;
+      } else {
+        status = "FAILED";
+        failureReason = result.message ?? "provider rejected the refund";
+      }
+    }
+
+    const refund = await this.prisma.refund.create({
+      data: {
+        orderId,
+        paymentId: payment.id,
+        returnRequestId: input.returnRequestId ?? null,
+        amount,
+        currency: payment.currency,
+        status,
+        method,
+        reason: input.reason,
+        providerRef,
+        failureReason,
+        processedBy: actor?.email ?? null,
+        processedAt: status === "PROCESSED" ? new Date() : null,
+      },
+    });
+
+    await this.prisma.paymentEvent.create({
+      data: {
+        paymentId: payment.id,
+        orderId,
+        provider: payment.provider,
+        kind: "REFUND",
+        authority: payment.authority,
+        status,
+        amount,
+        payload: raw as Prisma.InputJsonValue,
+        idempotencyKey: `refund:${refund.id}`,
+      },
+    });
+
+    if (status === "FAILED") {
+      throw new ServiceUnavailableException({
+        statusCode: 503,
+        code: "REFUND_FAILED",
+        message: "درگاه بازپرداخت را نپذیرفت. رکورد تلاش با وضعیت FAILED ثبت شد.",
+        detail: failureReason,
+        refundId: refund.id,
+      });
+    }
+
+    const totalRefunded = alreadyRefunded + amount;
+    const fully = totalRefunded >= Number(payment.amount) - 0.001;
+
+    const updatedOrder = await this.prisma.$transaction(async (tx) => {
+      await tx.payment.update({ where: { id: payment.id }, data: { status: fully ? "REFUNDED" : "PAID" } });
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: fully ? { status: "REFUNDED", paymentStatus: "REFUNDED" } : { paymentStatus: "PAID" },
+      });
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId,
+          fromStatus: order.status,
+          toStatus: updated.status,
+          fromPayment: order.paymentStatus,
+          toPayment: updated.paymentStatus,
+          note: fully
+            ? `بازپرداخت کامل ${amount.toLocaleString("fa-IR")} تومان (${method})`
+            : `بازپرداخت جزئی ${amount.toLocaleString("fa-IR")} تومان (${method})`,
+          actorId: actor?.id,
+          actorEmail: actor?.email,
+        },
+      });
+      if (input.returnRequestId && fully) {
+        await tx.returnRequest.updateMany({
+          where: { id: input.returnRequestId },
+          data: { status: "REFUNDED", resolvedAt: new Date() },
+        });
+      }
+      if (fully) {
+        // A fully refunded order comes back to the shelf. Partial refunds do not
+        // restock — the customer may simply have been compensated.
+        const warehouse =
+          (await tx.warehouse.findFirst({ where: { isDefault: true, isActive: true } })) ??
+          (await tx.warehouse.findFirst({ where: { isActive: true } }));
+        const productIds = order.items
+          .map((item) => item.productId)
+          .filter((id): id is string => Boolean(id));
+        const products = await tx.product.findMany({
+          where: { id: { in: productIds } },
+          select: { id: true, trackInventory: true },
+        });
+        for (const item of order.items) {
+          if (!item.productId) continue;
+          const product = products.find((entry) => entry.id === item.productId);
+          if (!product?.trackInventory) continue;
+          if (item.variantId) {
+            await tx.productVariant.update({ where: { id: item.variantId }, data: { stockQuantity: { increment: item.quantity } } });
+          }
+          await tx.product.update({ where: { id: item.productId }, data: { stockQuantity: { increment: item.quantity } } });
+          if (!warehouse) continue;
+          const inventory = await tx.inventoryItem.findFirst({
+            where: { warehouseId: warehouse.id, productId: item.productId, variantId: item.variantId ?? undefined },
+          });
+          if (inventory) {
+            await tx.inventoryItem.update({ where: { id: inventory.id }, data: { quantity: { increment: item.quantity } } });
+          } else {
+            await tx.inventoryItem.create({
+              data: { warehouseId: warehouse.id, productId: item.productId, variantId: item.variantId ?? undefined, quantity: item.quantity, lowStock: 5 },
+            });
+          }
+          await tx.stockMovement.create({
+            data: {
+              warehouseId: warehouse.id,
+              productId: item.productId,
+              variantId: item.variantId ?? undefined,
+              orderId,
+              type: "IN",
+              quantity: item.quantity,
+              reference: order.number,
+              note: "Refund restock",
+            },
+          });
+        }
+      }
+      return updated;
+    });
+
+    await this.notifications
+      .notifyRefund(updatedOrder, refund)
+      .catch((error: unknown) => this.logger.warn(`refund notification failed: ${(error as Error).message}`));
+
+    return { refund, order: updatedOrder, remainingAfter: Math.max(0, remaining - amount) };
   }
 
   /**
@@ -429,7 +645,7 @@ export class PaymentsService {
           }
           if (warehouse && item.productId) {
             const inventory = await tx.inventoryItem.findFirst({
-              where: { warehouseId: warehouse.id, productId: item.productId, variantId: item.variantId ?? null },
+              where: { warehouseId: warehouse.id, productId: item.productId, variantId: item.variantId ?? undefined },
             });
             if (inventory) {
               await tx.inventoryItem.update({

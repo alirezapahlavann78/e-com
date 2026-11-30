@@ -23,12 +23,23 @@ export class CheckoutService {
     userId?: string;
     guestToken?: string;
     email: string;
+    shippingAddressId?: string;
     shippingAddress: Record<string, unknown>;
     discountCode?: string;
     shippingMethod?: "standard" | "express";
     customerNote?: string;
   }) {
     const cart = await this.cartService.getOrCreate(input);
+    // A saved address may only be attached by its owner; an address id that does
+    // not belong to the caller is ignored instead of leaking someone else's row.
+    const addressId = input.shippingAddressId && input.userId
+      ? (
+          await this.prisma.customerAddress.findFirst({
+            where: { id: input.shippingAddressId, userId: input.userId },
+            select: { id: true },
+          })
+        )?.id ?? null
+      : null;
     if (!cart.items.length) throw new BadRequestException("Cart is empty");
     const order = await this.prisma.$transaction(async (tx) => {
       const fresh = await tx.cart.findUnique({ where: { id: cart.id }, include: { discountCode: true, items: { include: { product: true, variant: true } } } });
@@ -40,18 +51,16 @@ export class CheckoutService {
       const subtotal = fresh.items.reduce((s, i) => s + Number(i.unitPrice) * i.quantity, 0);
       const code = input.discountCode ?? fresh.discountCode?.code;
       const discount = code ? await this.discounts.resolveActive(code, subtotal, input.userId) : null;
-      const quote = await this.cartService.shippingQuote(subtotal, discount?.freeShipping ?? false);
-      let shippingAmount = quote.amount;
-      if (input.shippingMethod === "express" && shippingAmount > 0) {
-        const expressSetting = await tx.storeSetting.findUnique({ where: { key: "shipping.expressRate" } });
-        const expressRate = Number((expressSetting?.value as { value?: number } | number | null) ?? 149_000);
-        shippingAmount = Number.isFinite(expressRate) ? expressRate : shippingAmount;
-      }
-      const discountAmount = discount?.discountAmount ?? 0;
-      const total = Math.max(0, subtotal - discountAmount + shippingAmount);
+      // Express is priced from settings even when the subtotal qualifies for
+      // free standard shipping — a paid upgrade is never silently free.
+      const shippingAmount = Math.round(
+        await this.cartService.shippingAmount(subtotal, input.shippingMethod ?? "standard", discount?.freeShipping ?? false),
+      );
+      const discountAmount = Math.round(discount?.discountAmount ?? 0);
+      const total = Math.max(0, Math.round(subtotal) - discountAmount + shippingAmount);
       const created = await tx.order.create({
         data: {
-          number: orderNumber(), userId: input.userId, cartId: fresh.id, email: input.email, status: "AWAITING_PAYMENT", paymentStatus: "PENDING",
+          number: orderNumber(), userId: input.userId, cartId: fresh.id, addressId, email: input.email, status: "AWAITING_PAYMENT", paymentStatus: "PENDING",
           currency: fresh.currency, subtotal, discountAmount, shippingAmount, taxAmount: 0, total, discountCodeId: discount?.discountCode.id,
           shippingAddress: { ...input.shippingAddress, shippingMethod: input.shippingMethod ?? "standard" } as any,
           customerNote: input.customerNote, giftWrap: fresh.giftWrap, giftNote: fresh.giftNote, placedAt: new Date(),

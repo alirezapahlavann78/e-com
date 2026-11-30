@@ -153,6 +153,24 @@ ZARINPAL_SANDBOX=true             # هاست sandbox.zarinpal.com
   `http://<دامنه>/api/payments/callback/zarinpal`
 - اگر زرین‌پال انتخاب شود و merchant id خالی باشد، سفارش ساخته می‌شود ولی پرداخت با خطای واضح (`503 PAYMENT_GATEWAY_ERROR`) برمی‌گردد؛ می‌توان بعداً از `/checkout/result` دکمهٔ «پرداخت مجدد» را زد.
 
+### هزینهٔ ارسال و بازپرداخت
+
+- نرخ ارسال از «تنظیمات» می‌آید (کلیدهای `shipping.standardRate` و `shipping.expressRate`) و در `GET /api/cart` به‌صورت `summary.shippingAmount` و `summary.expressRate` برمی‌گردد. هیچ عددی در فرانت هاردکد نیست.
+- اکسپرس همیشه پول دارد، حتی وقتی جمع سبد از سقف ارسال رایگان (`shipping.freeThreshold`) گذشته باشد؛ ارسال رایگان فقط برای روش استاندارد است.
+- بازپرداخت از پنل: `/orders/<id>` → کارت «بازپرداخت» → روش را انتخاب کنید:
+  - **درگاه (خودکار)**: درگاه باید `refund()` داشته باشد (درگاه آزمایشی دارد، زرین‌پال ندارد و پیام راهنما می‌دهد).
+  - **دستی (واریز بانکی)**: شمارهٔ پیگیری واریز را وارد کنید.
+  - **اعتبار فروشگاه**: فقط رکورد داخلی، بدون حرکت پول.
+- بازپرداخت جزئی سفارش را `PAID` نگه می‌دارد؛ بازپرداخت کامل `REFUNDED` می‌کند و موجودی انبار را برمی‌گرداند. سقف مجاز در پاسخ خطای فارسی گزارش می‌شود.
+
+معادل curl:
+
+```powershell
+curl -X POST "http://127.0.0.1:4000/api/admin/orders/<ORDER_ID>/refunds" `
+  -H "Content-Type: application/json" -H "Authorization: Bearer <ADMIN_TOKEN>" `
+  -d '{\"amount\":100000,\"method\":\"GATEWAY\",\"reason\":\"مرجوعی\"}'
+```
+
 مسیر تست دستی بدون پنل مدیریت:
 
 ```powershell
@@ -196,7 +214,9 @@ NOTIFICATIONS_INTERVAL_MS=15000   # 0 = worker خاموش (ارسال دستی �
 NOTIFICATIONS_MAX_ATTEMPTS=5
 ```
 
-- فایل‌های ایمیل آزمایشی: `apps/api/uploads/mail/*.eml` (با هر کلاینت ایمیلی باز می‌شوند).
+- مسیر فایل‌های ایمیل آزمایشی نسبت به **پوشهٔ اجرای API** است: اگر `pnpm --filter @ecom/api dev` را از ریشه اجرا کنید، فایل‌ها در `uploads/mail/*.eml` ساخته می‌شوند (با هر کلاینت ایمیلی باز می‌شوند). پوشهٔ `uploads/` را در دیپلوی بکاپ بگیرید؛ فایل‌ها روی دیسک محلی‌اند.
+- ایمیل‌های حساب: `auth.verify` (تأیید ایمیل) و `auth.password_reset` (بازیابی رمز، ۳۰ دقیقه اعتبار). لینک‌ها بر اساس `NEXT_PUBLIC_STOREFRONT_URL` ساخته می‌شوند: `<storefront>/account/verify-email?token=…` و `<storefront>/account/reset-password?token=…`.
+- در `NODE_ENV=development` پاسخ `POST /auth/forgot-password` مقدار `devToken` هم دارد؛ در production ندارد و فقط ایمیل می‌آید.
 - پنل مدیریت → «پیام‌ها»: فهرست صف، تعداد تلاش، خطای آخرین تلاش، «ارسال دوباره»، «لغو»، «ارسال آزمایشی».
 - خاموش‌کردن کانال: تنظیمات → «پیام‌های تراکنشی».
 
@@ -229,10 +249,11 @@ node dist/main.js | jq -c 'select(.status >= 400)'
 
 ```powershell
 pnpm typecheck                                   # همهٔ اپ‌ها
+pnpm test                                        # تست‌های همهٔ پکیج‌ها (turbo)
 pnpm --filter @ecom/api build                    # nest build
 pnpm --filter @ecom/web build                    # next build (sitemap/robots/OG هم چک می‌شوند)
 pnpm --filter @ecom/admin build
-pnpm --filter @ecom/api test                     # jest (در حال حاضر بدون تست)
+pnpm --filter @ecom/api test                     # jest: refund-math، gateway-refund، templates (۱۰ تست)
 ```
 
 ---
@@ -252,6 +273,10 @@ pnpm --filter @ecom/api test                     # jest (در حال حاضر ب
 | `403 Account temporarily locked` | قفل بعد از رمز اشتباه | `pnpm user:unlock` |
 | پیام‌ها در صف می‌مانند | worker خاموش یا فاصله زیاد | `NOTIFICATIONS_INTERVAL_MS` را چک کن یا از پنل «پردازش صف» |
 | `429 RATE_LIMITED` | محدودیت نرخ همان مسیر | هدرهای `retry-after` را ببین؛ جدول `RateLimitCounter` |
+| لینک بازیابی «Invalid or expired reset token» | توکن مصرف‌شده/منقضی است یا از درخواست قبلی است | دوباره `/account/forgot-password` |
+| `column Refund.method does not exist` | دیتابیس از schema عقب است | `pnpm db:generate && pnpm --filter @ecom/db build && pnpm db:setup` |
+| «مبلغ بازپرداخت از ماندهٔ قابل برگشت…» | سقف بازپرداخت پر شده | مبلغ را کم کنید یا رکوردهای PROCESSED را ببینید |
+| سبد لاگین‌شده خالی می‌شود | توکن منقضی یا API قدیمی زنده است | دوباره لاگین و API را ری‌استارت کنید (رفع باگ در S19) |
 
 آزادکردن پورت (ویندوز):
 
@@ -271,5 +296,5 @@ kill -9 <PID>
 
 ## ۱۰) مستندات اسپرینت‌ها
 
-`docs/sprint-0.md` تا `docs/sprint-18.md` — هر فایل شرح اسپرینت، تصمیم‌ها و نتیجهٔ تست‌های همان مرحله است.
+`docs/sprint-0.md` تا `docs/sprint-19.md` — هر فایل شرح اسپرینت، تصمیم‌ها و نتیجهٔ تست‌های همان مرحله است.
 خلاصهٔ معماری و راه‌اندازی کلی: `README.md`.

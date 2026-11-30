@@ -4,6 +4,8 @@ import {
   type CreatePaymentInput,
   type CreatePaymentResult,
   type PaymentGateway,
+  type RefundInput,
+  type RefundResult,
   type VerifyPaymentInput,
   type VerifyPaymentResult,
 } from "./payment-gateway";
@@ -37,6 +39,13 @@ interface ZarinpalEnvelope {
  */
 export class ZarinpalGateway implements PaymentGateway {
   readonly provider = "ZARINPAL" as const;
+  /**
+   * Zarinpal's public REST v4 exposes request/verify/… but no refund endpoint;
+   * refunds are issued from the merchant panel. We report that honestly instead
+   * of faking a provider-side success, so the admin flow falls back to MANUAL
+   * with a bank reference.
+   */
+  readonly refundSupported = false;
 
   constructor(private readonly config: ZarinpalConfig) {}
 
@@ -116,6 +125,14 @@ export class ZarinpalGateway implements PaymentGateway {
       status: "FAILED",
       message: envelope.data?.message ?? (envelope.errors as { message?: string } | undefined)?.message ?? `code ${code}`,
       raw: envelope as unknown as Record<string, unknown>,
+    };
+  }
+
+  async refund(input: RefundInput): Promise<RefundResult> {
+    return {
+      status: "UNSUPPORTED",
+      message: "Zarinpal REST v4 does not expose a refund endpoint; issue it from the Zarinpal panel and record it as a manual refund.",
+      raw: { authority: input.authority, amount: input.amount, refundSupported: false },
     };
   }
 }

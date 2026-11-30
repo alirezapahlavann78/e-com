@@ -3,8 +3,22 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { guestFetch, guestToken, useCart } from "../../components/cart-store";
+import { accessToken, authHeaders, guestFetch, guestToken, useCart } from "../../components/cart-store";
 import { formatPrice } from "../../lib/format";
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "/api";
+
+type SavedAddress = {
+  id: string;
+  title?: string | null;
+  fullName: string;
+  phone?: string | null;
+  province: string;
+  city: string;
+  postalCode?: string | null;
+  address1: string;
+  isDefault?: boolean;
+};
 
 const PROVINCES = [
   "تهران",
@@ -37,6 +51,47 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<any>(null);
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddress, setSelectedAddress] = useState("");
+  const [saveAddress, setSaveAddress] = useState(false);
+  const [addressNotice, setAddressNotice] = useState("");
+
+  useEffect(() => {
+    if (!accessToken()) return;
+    fetch(`${API}/my/addresses`, { headers: authHeaders() })
+      .then(async (response) => (response.ok ? ((await response.json()) as SavedAddress[]) : []))
+      .then((list) => {
+        setAddresses(list);
+        const preferred = list.find((item) => item.isDefault) ?? list[0];
+        if (preferred) {
+          setSelectedAddress(preferred.id);
+          setForm((current) => ({
+            ...current,
+            fullName: preferred.fullName,
+            phone: preferred.phone ?? current.phone,
+            province: preferred.province,
+            city: preferred.city,
+            postalCode: preferred.postalCode ?? "",
+            address1: preferred.address1,
+          }));
+        }
+      })
+      .catch(() => setAddresses([]));
+  }, []);
+
+  function chooseAddress(address: SavedAddress) {
+    setSelectedAddress(address.id);
+    setSaveAddress(false);
+    setForm((current) => ({
+      ...current,
+      fullName: address.fullName,
+      phone: address.phone ?? current.phone,
+      province: address.province,
+      city: address.city,
+      postalCode: address.postalCode ?? "",
+      address1: address.address1,
+    }));
+  }
 
   useEffect(() => {
     const stored = typeof window !== "undefined" ? localStorage.getItem("checkout_email") : null;
@@ -45,6 +100,7 @@ export default function CheckoutPage() {
 
   const items = (cart as any)?.items ?? [];
   const summary = (cart as any)?.summary ?? { subtotal: 0, discountAmount: 0, shippingAmount: 0, total: 0 };
+  const expressRate = Number(summary.expressRate ?? 149_000);
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -64,6 +120,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           guestToken: guestToken(),
           email: form.email,
+          shippingAddressId: selectedAddress || undefined,
           shippingMethod,
           customerNote: form.note || undefined,
           shippingAddress: {
@@ -78,6 +135,23 @@ export default function CheckoutPage() {
         }),
       });
       localStorage.setItem("checkout_email", form.email);
+      if (accessToken() && saveAddress && !selectedAddress) {
+        fetch(`${API}/my/addresses`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({
+            fullName: form.fullName,
+            phone: form.phone || undefined,
+            province: form.province,
+            city: form.city,
+            postalCode: form.postalCode || undefined,
+            address1: form.address1,
+            country: "ایران",
+          }),
+        })
+          .then((response) => (response.ok ? setAddressNotice("آدرس در دفترچه آدرس‌های شما ذخیره شد.") : undefined))
+          .catch(() => undefined);
+      }
       setResult(data);
       await reload();
     } catch (cause) {
@@ -162,8 +236,7 @@ export default function CheckoutPage() {
     );
   }
 
-  const shipping =
-    shippingMethod === "express" ? (summary.shippingAmount > 0 ? 149_000 : 0) : summary.shippingAmount ?? 0;
+  const shipping = shippingMethod === "express" ? expressRate : summary.shippingAmount ?? 0;
   const total = summary.subtotal - summary.discountAmount + shipping;
 
   return (
@@ -201,6 +274,43 @@ export default function CheckoutPage() {
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ink)] text-[11px] font-bold text-white">۲</span>
               <h2 className="text-sm font-bold">آدرس تحویل</h2>
             </div>
+            {addresses.length > 0 ? (
+              <div className="mt-5 rounded-2xl bg-[var(--background)] p-3">
+                <p className="mb-2 text-[11px] font-semibold text-[var(--muted)]">آدرس‌های ذخیره‌شده</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {addresses.map((address) => (
+                    <button
+                      key={address.id}
+                      type="button"
+                      onClick={() => chooseAddress(address)}
+                      className={`rounded-xl border px-3 py-2 text-right text-[11px] leading-5 transition ${
+                        selectedAddress === address.id
+                          ? "border-[var(--ink)] bg-[var(--panel)]"
+                          : "border-[var(--line)] hover:border-[var(--ink)]/40"
+                      }`}
+                    >
+                      <span className="block font-semibold">
+                        {address.title || address.fullName}
+                        {address.isDefault ? " · پیش‌فرض" : ""}
+                      </span>
+                      <span className="block text-[var(--muted)]">
+                        {address.province}، {address.city}، {address.address1}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAddress("");
+                    setSaveAddress(true);
+                  }}
+                  className={`mt-2 text-[11px] ${selectedAddress === "" ? "font-semibold text-[var(--accent)]" : "text-[var(--muted)]"}`}
+                >
+                  + آدرس جدید
+                </button>
+              </div>
+            ) : null}
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="field-label" htmlFor="fullName">نام و نام خانوادگی *</label>
@@ -226,6 +336,17 @@ export default function CheckoutPage() {
                 <label className="field-label" htmlFor="postalCode">کد پستی</label>
                 <input id="postalCode" className="field" dir="ltr" value={form.postalCode} onChange={set("postalCode")} />
               </div>
+              {selectedAddress === "" && accessToken() ? (
+                <div className="sm:col-span-2 flex items-center gap-2 text-[11px] text-[var(--muted)]">
+                  <input
+                    id="saveAddress"
+                    type="checkbox"
+                    checked={saveAddress}
+                    onChange={(event) => setSaveAddress(event.target.checked)}
+                  />
+                  <label htmlFor="saveAddress">این آدرس را در دفترچه آدرس‌ها ذخیره کن</label>
+                </div>
+              ) : null}
               <div>
                 <label className="field-label" htmlFor="note">یادداشت سفارش</label>
                 <input id="note" className="field" value={form.note} onChange={set("note")} placeholder="اختیاری" />
@@ -241,7 +362,7 @@ export default function CheckoutPage() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[
                 { id: "standard" as const, title: "پست پیشتاز", price: summary.shippingAmount, time: "۲ تا ۴ روز کاری" },
-                { id: "express" as const, title: "ارسال اکسپرس", price: 149_000, time: "۲۴ ساعت (تهران)" },
+                { id: "express" as const, title: "ارسال اکسپرس", price: expressRate, time: "۲۴ ساعت (تهران)" },
               ].map((option) => (
                 <button
                   key={option.id}

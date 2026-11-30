@@ -69,9 +69,14 @@ export class CartService {
   }
 
   /** Shipping quote derived from store settings (free above threshold). */
-  async shippingQuote(subtotal: number, freeShipping = false) {
+  /**
+   * Both shipping prices come from settings. Express is a paid upgrade: it is
+   * NOT zeroed by the free-shipping threshold or a free-shipping coupon — those
+   * apply to the standard method only.
+   */
+  async shippingOptions(subtotal: number, freeShipping = false) {
     const settings = await this.prisma.storeSetting.findMany({
-      where: { key: { in: ["shipping.freeThreshold", "shipping.standardRate"] } },
+      where: { key: { in: ["shipping.freeThreshold", "shipping.standardRate", "shipping.expressRate"] } },
     });
     const read = (key: string, fallback: number) => {
       const row = settings.find((item) => item.key === key);
@@ -80,9 +85,27 @@ export class CartService {
       return Number.isFinite(numeric) && numeric >= 0 ? numeric : fallback;
     };
     const threshold = read("shipping.freeThreshold", 5_000_000);
-    const rate = read("shipping.standardRate", 89_000);
-    const amount = freeShipping || subtotal >= threshold || subtotal === 0 ? 0 : rate;
-    return { amount, threshold, remainingForFree: Math.max(0, threshold - subtotal) };
+    const standardRate = read("shipping.standardRate", 89_000);
+    const expressRate = read("shipping.expressRate", 149_000);
+    const standardAmount = freeShipping || subtotal >= threshold || subtotal === 0 ? 0 : standardRate;
+    return {
+      standardAmount,
+      expressAmount: Math.round(expressRate),
+      standardRate: Math.round(standardRate),
+      threshold,
+      remainingForFree: Math.max(0, threshold - subtotal),
+    };
+  }
+
+  async shippingQuote(subtotal: number, freeShipping = false) {
+    const options = await this.shippingOptions(subtotal, freeShipping);
+    return { amount: options.standardAmount, threshold: options.threshold, remainingForFree: options.remainingForFree };
+  }
+
+  /** Shipping amount for a chosen method, with free shipping applied to standard only. */
+  async shippingAmount(subtotal: number, method: "standard" | "express" | undefined, freeShipping = false) {
+    const options = await this.shippingOptions(subtotal, freeShipping);
+    return method === "express" ? options.expressAmount : options.standardAmount;
   }
 
   async summary(cart: any, userId?: string) {
@@ -92,15 +115,19 @@ export class CartService {
       try { const r = await this.discounts.resolveActive(cart.discountCode.code, subtotal, userId ?? cart.userId ?? undefined); discountAmount = r.discountAmount; freeShipping = r.freeShipping; }
       catch (e: any) { discountError = e?.message ?? "Discount unavailable"; }
     }
-    const shipping = await this.shippingQuote(subtotal, freeShipping);
+    const shipping = await this.shippingOptions(subtotal, freeShipping);
+    const subtotalRounded = Math.round(subtotal);
+    const discountRounded = Math.round(discountAmount);
     return {
       ...cart,
       summary: {
-        subtotal,
-        discountAmount,
-        shippingAmount: shipping.amount,
+        subtotal: subtotalRounded,
+        discountAmount: discountRounded,
+        shippingAmount: shipping.standardAmount,
+        expressRate: shipping.expressAmount,
+        standardRate: shipping.standardRate,
         taxAmount: 0,
-        total: Math.max(0, subtotal - discountAmount + shipping.amount),
+        total: Math.max(0, subtotalRounded - discountRounded + shipping.standardAmount),
         freeShipping,
         freeShippingRemaining: shipping.remainingForFree,
         discountError,
