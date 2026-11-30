@@ -1,6 +1,15 @@
-# E-Commerce Aghaci
+# MELO Fashion — فروشگاه پوشاک
 
-Monorepo for a production-oriented fashion e-commerce platform (storefront + admin + API).
+Monorepo for a production-oriented fashion e-commerce platform (storefront + admin + API) built for
+the **MELO / ملو** brand.
+
+## Brand assets
+- Logo lockup (cream background): `apps/web/public/brand/melo-logo.png`
+- Monogram used in the header, admin shell and login: `apps/web/public/brand/melo-mark.png`
+- Favicon: `apps/web/src/app/icon.png` · share card: `apps/web/public/brand/melo-og.png`
+- Admin app has its own copies under `apps/admin/public/brand/`
+- Colours: brown `#5b3a29`, tan `#d3b498`, cream `#f7f1e8`; the Persian name is **ملو**, the Latin
+  wordmark is **MELO** with the **FASHION** sub-line.
 
 ## Stack
 - `apps/web`: Next.js App Router storefront (catalog, CMS renderer, cart/checkout, account/orders, reviews/wishlist hooks)
@@ -18,7 +27,7 @@ Monorepo for a production-oriented fashion e-commerce platform (storefront + adm
 ## Local setup
 1. Copy `.env.example` to `.env` and adjust secrets/URLs if needed.
    `DATABASE_URL` defaults to the bundled Postgres (`pnpm db:local`, port 55432); the Docker alternative is
-   commented out. `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` (default `admin@aghaci.local` /
+   commented out. `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` (default `admin@melo.local` /
    `Admin@12345`) are the credentials the seed creates for the admin panel.
 2. Start infrastructure:
    ```powershell
@@ -54,6 +63,7 @@ Monorepo for a production-oriented fashion e-commerce platform (storefront + adm
 - Sprint 0 foundation; Sprint 1 auth/RBAC/core; Sprint 2 catalog; Sprint 3 variants/attributes/storefront catalog; Sprint 4 DB-backed CMS/Page Builder rendered by storefront; Sprint 5 templates/redirects; Sprint 6 cart/checkout/sandbox payment; Sprint 7 inventory/anti-oversell; Sprint 8 orders/returns/invoices; Sprint 9 pricing/promotions/discounts + CRM/marketing schema foundation; Sprint 10 CRM/reviews/wishlist/marketing read foundations; Sprint 11 auth hardening (lockout, email verification tokens, rate limiting) + marketing ops foundations. Sprint 12 premium storefront redesign + shipping rules; Sprint 13 admin workspace, visual page builder and store settings. Sprint 14 customer account panel: premium sidebar layout, order timeline, address book CRUD, wishlist, loyalty tiers, profile & password (see `docs/sprint-14.md`). Sprint 15 media library + image picker, users & roles, reports with CSV export and printable invoices (see `docs/sprint-15.md`). Sprint 16 storefront phase 2: faceted colour/size/brand filters, product compare (max 3), recently viewed rail and gift wrap + gift note through cart → checkout → order (see `docs/sprint-16.md`). Sprint 17 review photos (public upload + lightbox + admin thumbnails), SEO (sitemap/robots, Product & Organization JSON-LD, canonicals, OG card) and loading skeletons + dark mode (see `docs/sprint-17.md`). Sprint 18 real payment gateways (sandbox + Zarinpal REST with callbacks, idempotent verification and public result page), transactional email/SMS outbox with retries and admin queue, DB-backed rate limiting and structured JSON logging with request ids (see `docs/sprint-18.md`). Sprint 19 real refunds (gateway refund where supported, partial refunds, restock on full refund, honest manual fallback and refund notifications), saved addresses in checkout (order linked to the chosen address), forgot/reset password with real verification emails, plus the bug sweep: optional auth on public routes, express shipping priced from settings, DB-backed upload quota, rounded totals, catalog caching, unit tests and CI (see `docs/sprint-19.md`). (Auth lockout recovery and Persian login errors shipped as part of Sprint 13 hardening.)
 
 Operational command reference (setup, DB, payments, notifications, logging, troubleshooting): `docs/commands.md`.
+Brand guide (logo files, colours, where the brand is used, how to change it): `docs/branding.md`.
 
 ## Verification status
 Every sprint is verified locally with `pnpm typecheck`, `pnpm build`, `pnpm --filter @ecom/api test` and a curl pass over the affected endpoints (see the verification log in each `docs/sprint-*.md`). CI (`.github/workflows/ci.yml`) runs the same typecheck, unit tests and production builds on every push and pull request. Environments that cannot reach the registry still need the manual setup steps; treat migrations, seed and the runtime smoke checks as required before production use.
@@ -66,8 +76,8 @@ Every sprint is verified locally with `pnpm typecheck`, `pnpm build`, `pnpm --fi
   `pnpm install && pnpm db:generate`.
 - **`Account temporarily locked due to failed login attempts` (403)** — five wrong passwords lock an account
   (`AUTH_LOCKOUT_MAX_ATTEMPTS`, default 5) for `AUTH_LOCKOUT_MINUTES` (default 15). Clear it immediately:
-  `pnpm user:unlock` (all accounts) or `pnpm user:unlock --email=admin@aghaci.local`. Wrong password?
-  `pnpm user:passwd --email=admin@aghaci.local --password=Admin@12345` resets it, or `pnpm db:seed` re-applies
+  `pnpm user:unlock` (all accounts) or `pnpm user:unlock --email=admin@melo.local`. Wrong password?
+  `pnpm user:passwd --email=admin@melo.local --password=Admin@12345` resets it, or `pnpm db:seed` re-applies
   `ADMIN_BOOTSTRAP_PASSWORD` and clears the lockout. Inspect accounts with `pnpm user:list`.
 - **Payment / email / SMS configuration** — the sandbox gateway, file-based email transport and
   log-based SMS transport work with no external accounts; switch to Zarinpal / SMTP / Kavenegar from

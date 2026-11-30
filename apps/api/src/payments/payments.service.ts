@@ -66,7 +66,7 @@ export class PaymentsService {
         orderNumber: order.number,
         amount: Number(order.total),
         currency: order.currency,
-        description: `سفارش ${order.number} — فروشگاه آگاهی`,
+        description: `سفارش ${order.number} — فروشگاه ملو`,
         email: order.email,
         mobile,
         callbackUrl,
@@ -246,7 +246,7 @@ export class PaymentsService {
       orderStatus: payment.order.status,
       itemsCount: payment.order.items.reduce((sum, item) => sum + item.quantity, 0),
       email: payment.order.email,
-      merchant: "فروشگاه آگاهی — درگاه آزمایشی",
+      merchant: "فروشگاه ملو — درگاه آزمایشی",
     };
   }
 

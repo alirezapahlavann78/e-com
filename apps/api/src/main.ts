@@ -45,7 +45,7 @@ async function bootstrap() {
   });
 
   const config = new DocumentBuilder()
-    .setTitle("E-Commerce Aghaci API")
+    .setTitle("MELO Fashion API")
     .setDescription("Storefront and admin REST API")
     .setVersion("0.1.0")
     .addBearerAuth()

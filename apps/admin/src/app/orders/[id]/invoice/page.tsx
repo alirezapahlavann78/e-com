@@ -89,7 +89,7 @@ export default function InvoicePrintPage() {
   }
 
   const { order, invoice, store } = data;
-  const storeName = store["store.name"] || "آگاهی";
+  const storeName = store["store.name"] || "ملو";
   const address = addressLines(order.shippingAddress);
   const itemsCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -113,7 +113,8 @@ export default function InvoicePrintPage() {
       <div className="invoice-print mx-auto w-full max-w-[820px] rounded-xl border border-[var(--border)] bg-white p-8 text-[#1a1a1a] shadow-sm">
         <header className="flex items-start justify-between gap-4 border-b border-[#e2ddd4] pb-5">
           <div>
-            <p className="text-[11px] tracking-[0.35em] text-[#8a7a5c]">AGHACI</p>
+            <p className="text-[13px] font-semibold tracking-[0.35em] text-[#5b3a29]">MELO</p>
+            <p className="text-[8px] tracking-[0.4em] text-[#8a7a5c]">FASHION</p>
             <h2 className="mt-2 text-xl font-bold">{storeName}</h2>
             <div className="mt-2 space-y-0.5 text-[11.5px] text-[#5c564c]">
               {store["store.address"] ? <p>{store["store.address"]}</p> : null}

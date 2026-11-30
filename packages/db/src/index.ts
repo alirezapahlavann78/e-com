@@ -12,7 +12,7 @@ export { loadEnvFile };
 loadEnvFile(process.cwd());
 
 export const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55432/ecom_aghaci";
+  process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo";
 
 /**
  * `client_encoding=UTF8` is forced explicitly: on Windows the server locale can

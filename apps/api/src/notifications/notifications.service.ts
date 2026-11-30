@@ -55,12 +55,12 @@ export class NotificationService {
         secure: (process.env.MAIL_SECURE ?? "false").toLowerCase() === "true",
         user: process.env.MAIL_USER,
         password: process.env.MAIL_PASSWORD,
-        from: process.env.MAIL_FROM ?? "آگاهی <no-reply@aghaci.local>",
+        from: process.env.MAIL_FROM ?? "ملو <no-reply@melo.local>",
       });
     } else {
       this.email = new FileEmailTransport(
         process.env.MAIL_FILE_DIR ?? "uploads/mail",
-        process.env.MAIL_FROM ?? "آگاهی <no-reply@aghaci.local>",
+        process.env.MAIL_FROM ?? "ملو <no-reply@melo.local>",
       );
     }
     return this.email;
@@ -82,7 +82,7 @@ export class NotificationService {
       email: {
         name: this.emailTransport().name,
         configured: Boolean(process.env.MAIL_HOST),
-        from: process.env.MAIL_FROM ?? "آگاهی <no-reply@aghaci.local>",
+        from: process.env.MAIL_FROM ?? "ملو <no-reply@melo.local>",
       },
       sms: {
         name: this.smsTransport().name,
@@ -269,7 +269,7 @@ export class NotificationService {
     if (message.channel === "EMAIL") {
       return this.emailTransport().send({
         to: message.recipient,
-        subject: message.subject ?? "پیام از فروشگاه آگاهی",
+        subject: message.subject ?? "پیام از فروشگاه ملو",
         text: message.body,
         html: ((message.metadata as { html?: string } | null)?.html) ?? undefined,
       });

@@ -23,7 +23,7 @@ const dataDir = process.env.PG_DATA_DIR ?? join(here, "..", ".pgdata");
 const port = Number(process.env.PG_PORT ?? 55432);
 const user = process.env.PG_USER ?? "postgres";
 const password = process.env.PG_PASSWORD ?? "postgres";
-const database = process.env.PG_DATABASE ?? "ecom_aghaci";
+const database = process.env.PG_DATABASE ?? "ecom_melo";
 const fresh = process.argv.includes("--fresh");
 
 if (fresh) {

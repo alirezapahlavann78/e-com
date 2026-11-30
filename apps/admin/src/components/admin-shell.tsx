@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -100,7 +101,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       ? "ویرایش صفحه"
       : pathname.startsWith("/orders/")
         ? "جزئیات سفارش"
-        : "پنل مدیریت آگاهی");
+        : "پنل مدیریت ملو");
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
@@ -127,10 +128,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           } ${mobileOpen ? "translate-x-0" : "translate-x-full md:translate-x-0"}`}
         >
           <div className="flex h-16 items-center gap-3 border-b border-[var(--border)] px-5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-sm font-bold text-[var(--accent-ink)]">آ</span>
+            <Image
+              src="/brand/melo-mark.png"
+              alt="MELO"
+              width={800}
+              height={578}
+              className="h-9 w-auto shrink-0 rounded-xl ring-1 ring-black/5"
+            />
             {!collapsed ? (
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-bold tracking-[0.2em]">آگاهی</p>
+                <p className="truncate text-[13px] font-bold tracking-[0.2em]">ملو</p>
                 <p className="truncate text-[10px] text-[var(--muted)]">پنل مدیریت</p>
               </div>
             ) : null}

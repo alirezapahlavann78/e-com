@@ -177,7 +177,7 @@ export default function CartPage() {
                   بسته‌بندی هدیه
                 </p>
                 <p className="mt-1 text-[11px] leading-5 text-[var(--muted)]">
-                  جعبه‌ی پارچه‌ای آگاهی با روبان ابریشمی و کارت دست‌نویس — رایگان.
+                  جعبه‌ی پارچه‌ای ملو با روبان ابریشمی و کارت دست‌نویس — رایگان.
                 </p>
               </div>
               <button

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -69,15 +70,25 @@ export function HeaderClient({ layout }: Props) {
             </svg>
           </button>
 
-          <Link href="/" className="shrink-0">
-            <span className="text-[19px] font-bold tracking-[0.22em] text-[var(--foreground)]">
-              {layout.brand ?? "آگاهی"}
-            </span>
-            {layout.tagline ? (
-              <span className="mt-0.5 hidden text-[10px] tracking-[0.12em] text-[var(--muted)] sm:block">
-                {layout.tagline}
+          <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="ملو — صفحه اصلی">
+            <Image
+              src="/brand/melo-mark.png"
+              alt="MELO"
+              width={800}
+              height={578}
+              priority
+              className="h-9 w-auto rounded-md ring-1 ring-black/5 dark:ring-white/15"
+            />
+            <span className="hidden flex-col sm:flex">
+              <span className="text-[18px] font-bold tracking-[0.3em] text-[var(--foreground)]">
+                {layout.brand ?? "MELO"}
               </span>
-            ) : null}
+              {layout.tagline ? (
+                <span className="mt-0.5 hidden text-[9px] tracking-[0.16em] text-[var(--muted)] sm:block">
+                  {layout.tagline}
+                </span>
+              ) : null}
+            </span>
           </Link>
 
           <nav className="mx-2 hidden flex-1 items-center gap-7 text-[13px] text-[var(--muted)] md:flex">
@@ -146,7 +157,16 @@ export function HeaderClient({ layout }: Props) {
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 right-0 flex w-[82%] max-w-sm flex-col bg-[var(--background)] p-6">
             <div className="flex items-center justify-between">
-              <span className="text-lg font-bold tracking-[0.2em]">{layout.brand ?? "آگاهی"}</span>
+              <span className="flex items-center gap-2">
+                <Image
+                  src="/brand/melo-mark.png"
+                  alt="MELO"
+                  width={800}
+                  height={578}
+                  className="h-8 w-auto rounded"
+                />
+                <span className="text-lg font-bold tracking-[0.3em]">{layout.brand ?? "MELO"}</span>
+              </span>
               <button
                 type="button"
                 aria-label="بستن"

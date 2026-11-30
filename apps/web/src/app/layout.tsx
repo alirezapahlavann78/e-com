@@ -7,23 +7,23 @@ import { SiteFooter, SiteHeader } from "../components/site-chrome";
 
 export const metadata: Metadata = {
   title: {
-    default: "آگاهی | پوشاک مینیمال ایرانی",
-    template: "%s | آگاهی",
+    default: "ملو | پوشاک مینیمال ایرانی",
+    template: "%s | ملو",
   },
   description:
-    "آگاهی، فروشگاه پوشاک مینیمال با تولید محدود، پارچه‌های طبیعی و دوخت ماندگار. خرید آنلاین کالکشن پاییز.",
+    "ملو، فروشگاه پوشاک مینیمال با تولید محدود، پارچه‌های طبیعی و دوخت ماندگار. خرید آنلاین کالکشن پاییز.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   openGraph: {
-    title: "آگاهی | پوشاک مینیمال ایرانی",
-    description: "کالکشن پاییز آگاهی — تولید محدود، پارچه طبیعی.",
+    title: "ملو | پوشاک مینیمال ایرانی",
+    description: "کالکشن پاییز ملو — تولید محدود، پارچه طبیعی.",
     type: "website",
     locale: "fa_IR",
-    siteName: "آگاهی",
+    siteName: "ملو",
   },
   twitter: {
     card: "summary_large_image",
-    title: "آگاهی | پوشاک مینیمال ایرانی",
-    description: "کالکشن پاییز آگاهی — تولید محدود، پارچه طبیعی.",
+    title: "ملو | پوشاک مینیمال ایرانی",
+    description: "کالکشن پاییز ملو — تولید محدود، پارچه طبیعی.",
   },
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
