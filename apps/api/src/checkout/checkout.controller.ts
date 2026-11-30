@@ -15,6 +15,7 @@ export class CheckoutController {
     body: {
       guestToken?: string;
       email: string;
+      shippingAddressId?: string;
       shippingAddress: Record<string, unknown>;
       discountCode?: string;
       shippingMethod?: "standard" | "express";

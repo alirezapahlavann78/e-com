@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { AuthUser } from "../common/decorators/current-user.decorator";
 import { NotificationService } from "../notifications/notifications.service";
+import { PaymentsService } from "../payments/payments.service";
 import { UpdateOrderStatusDto, CreateOrderNoteDto, CreateShipmentDto, UpdateReturnDto, CreateRefundDto } from "./dto/orders.dto";
 
 function invNo() { return `INV-${Date.now().toString(36).toUpperCase()}`; }
@@ -16,6 +17,7 @@ export class OrdersService {
     private prisma: PrismaService,
     private audit: AuditService,
     private notifications: NotificationService,
+    private payments: PaymentsService,
   ) {}
 
   private include = {
@@ -142,12 +144,32 @@ export class OrdersService {
     return ret;
   }
 
+  /**
+   * Refunds go through PaymentsService so the gateway, the payment row, the
+   * order state, the history and the customer notification all move together.
+   */
   async createRefund(orderId: string, dto: CreateRefundDto, actor: AuthUser) {
-    const order = await this.get(orderId);
-    const refund = await this.prisma.refund.create({ data: { orderId, returnRequestId: dto.returnRequestId, amount: dto.amount, currency: order.currency, status: (dto.status as any) ?? "PENDING", reason: dto.reason, processedAt: dto.status === "PROCESSED" ? new Date() : undefined } });
-    if (dto.status === "PROCESSED") await this.prisma.order.update({ where: { id: orderId }, data: { status: "REFUNDED", paymentStatus: "REFUNDED" } });
-    await this.audit.log({ actorId: actor.id, actorEmail: actor.email, action: "order.refund.create", entity: "Refund", entityId: refund.id, after: refund as any });
-    return refund;
+    const result = await this.payments.refund(
+      orderId,
+      {
+        amount: dto.amount,
+        method: dto.method ?? "MANUAL",
+        reason: dto.reason,
+        reference: dto.reference,
+        returnRequestId: dto.returnRequestId,
+      },
+      { id: actor.id, email: actor.email },
+    );
+    await this.audit.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: "order.refund.create",
+      entity: "Refund",
+      entityId: result.refund.id,
+      after: result.refund as any,
+      metadata: { method: result.refund.method, remainingAfter: result.remainingAfter },
+    });
+    return result;
   }
 
   async myOrders(userId: string) {

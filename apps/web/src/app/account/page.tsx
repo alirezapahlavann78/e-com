@@ -148,6 +148,7 @@ export default function AccountPage() {
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "" });
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileNotice, setProfileNotice] = useState("");
+  const [verifyNotice, setVerifyNotice] = useState<{ message: string; token?: string } | null>(null);
   const [profileError, setProfileError] = useState("");
 
   const loadData = useCallback(async () => {
@@ -205,6 +206,12 @@ export default function AccountPage() {
         }
         if (response.status === 429) throw new Error("تعداد تلاش‌های ورود زیاد است؛ حدود یک دقیقه صبر کنید.");
         throw new Error(data?.message ?? "ورود ناموفق بود");
+      }
+      if (mode === "register") {
+        setVerifyNotice({
+          message: "حساب ساخته شد. برای فعال‌سازی کامل، ایمیل تأیید را باز کنید.",
+          token: data.emailVerification?.devToken,
+        });
       }
       localStorage.setItem("access_token", data.accessToken ?? data.tokens?.accessToken);
       if (data.refreshToken ?? data.tokens?.refreshToken) {
@@ -397,8 +404,26 @@ export default function AccountPage() {
                 <label className="field-label" htmlFor="account-password">رمز عبور</label>
                 <input id="account-password" className="field" dir="ltr" type="password" required minLength={8} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
               </div>
+              {mode === "login" ? (
+                <Link href="/account/forgot-password" className="block text-left text-[11px] text-[var(--muted)] hover:text-[var(--accent)]" dir="rtl">
+                  رمز عبور را فراموش کرده‌اید؟
+                </Link>
+              ) : null}
             </div>
 
+            {verifyNotice ? (
+              <div className="mt-4 rounded-xl bg-[var(--success)]/8 px-3 py-3 text-[11px] leading-6 text-[var(--muted)]">
+                {verifyNotice.message}
+                {verifyNotice.token ? (
+                  <Link
+                    href={`/account/verify-email?token=${encodeURIComponent(verifyNotice.token)}`}
+                    className="mt-1 block text-[var(--accent)] underline"
+                  >
+                    محیط توسعه: تأیید ایمیل بدون باز کردن صندوق
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
             {error ? <p className="mt-4 rounded-xl bg-[var(--danger)]/8 px-3 py-2 text-[11px] text-[var(--danger)]">{error}</p> : null}
 
             <button type="submit" className="btn btn-primary mt-6 w-full" disabled={busy}>

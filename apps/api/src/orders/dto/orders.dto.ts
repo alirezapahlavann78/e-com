@@ -1,4 +1,4 @@
-import { IsEnum, IsOptional, IsString } from "class-validator";
+import { IsNumber, Min, IsEnum, IsOptional, IsString } from "class-validator";
 
 export class UpdateOrderStatusDto {
   @IsOptional() @IsEnum(["PENDING","AWAITING_PAYMENT","PAID","PROCESSING","SHIPPED","DELIVERED","CANCELLED","REFUNDED","RETURN_REQUESTED"]) status?: string;
@@ -19,7 +19,11 @@ export class UpdateReturnDto {
 }
 export class CreateRefundDto {
   @IsOptional() @IsString() returnRequestId?: string;
-  amount!: number;
+  @IsNumber() @Min(1) amount!: number;
   @IsOptional() @IsString() reason?: string;
+  /** GATEWAY = provider API, MANUAL = bank transfer done in the provider panel. */
+  @IsOptional() @IsEnum(["GATEWAY", "MANUAL", "STORE_CREDIT"]) method?: "GATEWAY" | "MANUAL" | "STORE_CREDIT";
+  @IsOptional() @IsString() reference?: string;
+  /** Legacy field kept so older admin builds do not break; ignored by the new flow. */
   @IsOptional() @IsEnum(["PENDING","APPROVED","PROCESSED","FAILED"]) status?: string;
 }

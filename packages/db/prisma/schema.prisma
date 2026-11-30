@@ -136,6 +136,12 @@ enum RefundStatus {
   FAILED
 }
 
+enum RefundMethod {
+  GATEWAY
+  MANUAL
+  STORE_CREDIT
+}
+
 enum ReviewStatus {
   PENDING
   APPROVED
@@ -754,6 +760,7 @@ model Payment {
   updatedAt    DateTime        @updatedAt
   order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   events       PaymentEvent[]
+  refunds      Refund[]
 
   @@index([orderId, status])
   @@index([reference])
@@ -927,18 +934,24 @@ model ReturnRequest {
 model Refund {
   id              String        @id @default(cuid())
   orderId         String
+  paymentId       String?
   returnRequestId String?
   amount          Decimal       @db.Decimal(12, 2)
   currency        String        @default("TOMAN")
   status          RefundStatus  @default(PENDING)
+  method          RefundMethod  @default(MANUAL)
   reason          String?
   providerRef     String?
+  failureReason   String?
+  processedBy     String?
   processedAt     DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment         Payment?      @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   returnRequest   ReturnRequest? @relation(fields: [returnRequestId], references: [id], onDelete: SetNull)
   @@index([orderId, status])
+  @@index([paymentId])
 }
 model CustomerProfile {
   id              String   @id @default(cuid())

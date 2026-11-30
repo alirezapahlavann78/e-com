@@ -103,10 +103,12 @@ export class NotificationService {
     data?: Record<string, unknown>;
     orderId?: string | null;
     dedupeKey?: string;
+    /** Admin test sends must go out even if the channel is switched off. */
+    force?: boolean;
   }): Promise<NotificationMessage | null> {
     const recipient = input.channel === "SMS" ? normalizePhone(input.to) : input.to?.trim();
     if (!recipient) return null;
-    if (!(await this.channelEnabled(input.channel))) {
+    if (!input.force && !(await this.channelEnabled(input.channel))) {
       this.logger.debug(`notification ${input.template} skipped: ${input.channel} channel disabled in settings`);
       return null;
     }
@@ -186,6 +188,54 @@ export class NotificationService {
     await this.enqueue({ channel: "SMS", template: "order.shipped", to: this.phoneOfOrder(order), data, orderId: order.id, dedupeKey: `order.shipped:sms:${order.id}` });
   }
 
+  async notifyRefund(order: Order, refund: { amount: unknown; providerRef?: string | null; method?: string }) {
+    const data = {
+      orderNumber: order.number,
+      amount: Number(refund.amount),
+      reference: refund.providerRef ?? null,
+      method: refund.method ?? null,
+    };
+    await this.enqueue({
+      channel: "EMAIL",
+      template: "refund.processed",
+      to: order.email,
+      data,
+      orderId: order.id,
+      dedupeKey: `refund.processed:${order.id}:${Number(refund.amount)}:${refund.providerRef ?? "na"}`,
+    });
+    await this.enqueue({
+      channel: "SMS",
+      template: "refund.processed",
+      to: this.phoneOfOrder(order),
+      data,
+      orderId: order.id,
+      dedupeKey: `refund.processed:sms:${order.id}:${Number(refund.amount)}:${refund.providerRef ?? "na"}`,
+    });
+  }
+
+  async notifyEmailVerification(user: { id: string; email: string }, token: string, expiresAt: Date) {
+    await this.enqueue({
+      channel: "EMAIL",
+      template: "auth.verify",
+      to: user.email,
+      data: {
+        link: `${this.storefrontUrl()}/account/verify-email?token=${encodeURIComponent(token)}`,
+        expiresAt: expiresAt.toISOString(),
+      },
+      dedupeKey: `auth.verify:${user.id}:${token.slice(0, 12)}`,
+    });
+  }
+
+  async notifyPasswordReset(user: { id: string; email: string }, token: string) {
+    await this.enqueue({
+      channel: "EMAIL",
+      template: "auth.password_reset",
+      to: user.email,
+      data: { link: `${this.storefrontUrl()}/account/reset-password?token=${encodeURIComponent(token)}` },
+      dedupeKey: `auth.password_reset:${user.id}:${token.slice(0, 12)}`,
+    });
+  }
+
   async notifyWelcome(user: { id: string; email: string; firstName?: string | null }) {
     await this.enqueue({
       channel: "EMAIL",
@@ -207,6 +257,7 @@ export class NotificationService {
       template: "test.send",
       to,
       data: {},
+      force: true,
       dedupeKey: `test:${channel}:${to}:${Date.now()}`,
     });
     if (!message) throw new NotFoundException("پیام ساخته نشد");

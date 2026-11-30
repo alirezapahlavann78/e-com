@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { AuthUser } from "../common/decorators/current-user.decorator";
 import { saveDataUrl } from "../common/local-upload";
+import { RateLimitService } from "../common/rate-limit.service";
 import { CreateReviewDto, ModerateReviewDto } from "./dto/reviews.dto";
 
 const REVIEW_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
@@ -12,25 +13,29 @@ const UPLOAD_LIMIT = 20;
 
 @Injectable()
 export class ReviewsService {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+    private limiter: RateLimitService,
+  ) {}
 
-  /** In-memory quota so the public upload route cannot be used as free file hosting. */
-  private uploads = new Map<string, { count: number; resetAt: number }>();
-
-  private assertUploadQuota(ip?: string) {
-    const key = ip || "anonymous";
-    const now = Date.now();
-    const entry = this.uploads.get(key);
-    if (!entry || entry.resetAt < now) {
-      this.uploads.set(key, { count: 1, resetAt: now + UPLOAD_WINDOW_MS });
-      return;
+  /**
+   * Quota on the public upload route so it cannot be used as free file hosting.
+   * Counted in Postgres with everything else, so it survives restarts.
+   */
+  private async assertUploadQuota(ip?: string) {
+    const state = await this.limiter.hit(`reviews:upload:${ip || "anonymous"}`, UPLOAD_LIMIT, UPLOAD_WINDOW_MS);
+    if (state.count > UPLOAD_LIMIT) {
+      const retryAfter = Math.max(1, Math.ceil((state.resetAt - Date.now()) / 1000));
+      throw new HttpException(
+        { statusCode: 429, code: "RATE_LIMITED", message: `Too many photo uploads, try again in ${retryAfter}s.`, retryAfterSeconds: retryAfter },
+        429,
+      );
     }
-    if (entry.count >= UPLOAD_LIMIT) throw new BadRequestException("Too many photo uploads, please try again later");
-    entry.count += 1;
   }
 
   async uploadPhoto(dto: { dataUrl: string; mimeType?: string; filename?: string }, ip?: string) {
-    this.assertUploadQuota(ip);
+    await this.assertUploadQuota(ip);
     const stored = await saveDataUrl(dto.dataUrl, {
       folder: "reviews",
       mimeType: dto.mimeType,

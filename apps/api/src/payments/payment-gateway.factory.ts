@@ -66,6 +66,12 @@ export class PaymentGatewayFactory {
     return { gateway: new SandboxGateway(config.storefrontUrl), config };
   }
 
+  /** Build the driver that matches a stored payment, not the currently selected one. */
+  async gatewayFor(provider: PaymentProviderName): Promise<PaymentGateway> {
+    const config = await this.config();
+    return provider === "ZARINPAL" ? new ZarinpalGateway(config.zarinpal) : new SandboxGateway(config.storefrontUrl);
+  }
+
   async callbackUrl(provider: PaymentProviderName): Promise<string> {
     const config = await this.config();
     return `${config.apiPublicUrl}/payments/callback/${provider.toLowerCase()}`;

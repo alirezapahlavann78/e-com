@@ -4,6 +4,8 @@ import type {
   CreatePaymentInput,
   CreatePaymentResult,
   PaymentGateway,
+  RefundInput,
+  RefundResult,
   VerifyPaymentInput,
   VerifyPaymentResult,
 } from "./payment-gateway";
@@ -21,6 +23,7 @@ import type {
  */
 export class SandboxGateway implements PaymentGateway {
   readonly provider = "SANDBOX" as const;
+  readonly refundSupported = true;
 
   constructor(private readonly storefrontUrl: string) {}
 
@@ -48,6 +51,20 @@ export class SandboxGateway implements PaymentGateway {
         authority: input.authority,
         amount: input.amount,
         confirmedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  async refund(input: RefundInput): Promise<RefundResult> {
+    return {
+      status: "PROCESSED",
+      refId: `SBXRF${Date.now().toString(36).toUpperCase()}`,
+      raw: {
+        mode: "sandbox",
+        authority: input.authority,
+        amount: input.amount,
+        reason: input.reason ?? null,
+        refundedAt: new Date().toISOString(),
       },
     };
   }

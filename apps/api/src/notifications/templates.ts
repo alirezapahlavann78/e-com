@@ -10,6 +10,9 @@ export type NotificationTemplate =
   | "order.placed"
   | "payment.paid"
   | "order.shipped"
+  | "refund.processed"
+  | "auth.verify"
+  | "auth.password_reset"
   | "auth.welcome"
   | "test.send";
 
@@ -120,6 +123,51 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
         ]),
       };
     }
+    case "refund.processed": {
+      const number = text(data.orderNumber);
+      return {
+        subject: `بازپرداخت سفارش ${number} انجام شد — آگاهی`,
+        text: [
+          `مبلغ ${money(data.amount)} برای سفارش ${number} بازگردانده شد.`,
+          data.reference ? `کد پیگیری بازپرداخت: ${text(data.reference)}` : "",
+          `در صورت پرداخت آنلاین، مبلغ بسته به بانک مبدأ تا ۷۲ ساعت کاری در حساب شما ظاهر می‌شود.`,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        html: layout(`بازپرداخت ${number}`, [
+          `<p style="font-size:14px;line-height:2;margin:0 0 14px">مبلغ بازپرداخت برای سفارش شما ثبت شد.</p>`,
+          row("شماره سفارش", number),
+          row("مبلغ بازپرداخت", money(data.amount)),
+          data.reference ? row("کد پیگیری", text(data.reference)) : "",
+        ]),
+      };
+    }
+    case "auth.verify": {
+      const link = text(data.link);
+      return {
+        subject: "تأیید ایمیل حساب آگاهی",
+        text: ["برای تأیید ایمیل حساب خود این لینک را باز کنید:", link, data.expiresAt ? `انقضا: ${text(data.expiresAt)}` : ""]
+          .filter(Boolean)
+          .join("\n"),
+        html: layout("تأیید ایمیل حساب", [
+          `<p style="font-size:14px;line-height:2">برای تأیید ایمیل روی دکمه زیر بزنید. لینک یک‌بارمصرف است.</p>`,
+          `<p style="margin:20px 0"><a href="${link}" style="display:inline-block;background:#b5654a;color:#fff;text-decoration:none;padding:12px 30px;border-radius:999px;font-size:14px">تأیید ایمیل</a></p>`,
+          `<p style="font-size:12px;color:#8a8178;word-break:break-all">${link}</p>`,
+        ]),
+      };
+    }
+    case "auth.password_reset": {
+      const link = text(data.link);
+      return {
+        subject: "بازیابی رمز عبور — آگاهی",
+        text: ["برای تعیین رمز جدید این لینک را باز کنید:", link, "اگر درخواست نداده‌اید، این ایمیل را نادیده بگیرید."].join("\n"),
+        html: layout("بازیابی رمز عبور", [
+          `<p style="font-size:14px;line-height:2">درخواست تغییر رمز عبور ثبت شد. لینک زیر ۳۰ دقیقه اعتبار دارد.</p>`,
+          `<p style="margin:20px 0"><a href="${link}" style="display:inline-block;background:#b5654a;color:#fff;text-decoration:none;padding:12px 30px;border-radius:999px;font-size:14px">تعیین رمز جدید</a></p>`,
+          `<p style="font-size:12px;color:#8a8178">اگر این درخواست از شما نبود، رمز فعلی شما تغییر نمی‌کند.</p>`,
+        ]),
+      };
+    }
     case "auth.welcome": {
       return {
         subject: "به آگاهی خوش آمدید",
@@ -145,5 +193,14 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
 }
 
 export function isNotificationTemplate(value: string): value is NotificationTemplate {
-  return ["order.placed", "payment.paid", "order.shipped", "auth.welcome", "test.send"].includes(value);
+  return [
+    "order.placed",
+    "payment.paid",
+    "order.shipped",
+    "refund.processed",
+    "auth.verify",
+    "auth.password_reset",
+    "auth.welcome",
+    "test.send",
+  ].includes(value);
 }

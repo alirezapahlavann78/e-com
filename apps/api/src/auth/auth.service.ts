@@ -7,7 +7,7 @@ import { AuditService } from "../audit/audit.service";
 import { hashPassword, hashToken, verifyPassword } from "./crypto";
 import type { RegisterDto } from "./dto/register.dto";
 import type { LoginDto } from "./dto/login.dto";
-import { issueEmailVerification } from "./verification";
+import { createRawToken, issueEmailVerification } from "./verification";
 import { NotificationService } from "../notifications/notifications.service";
 
 function parseTtl(value: string | undefined, fallbackSeconds: number): number {
@@ -27,6 +27,10 @@ export class AuthService {
     private audit: AuditService,
     private notifications: NotificationService,
   ) {}
+  private storefrontUrl() {
+    return (process.env.NEXT_PUBLIC_STOREFRONT_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  }
+
   private accessTtl() { return parseTtl(this.config.get("JWT_ACCESS_TTL"), 900); }
   private refreshTtl() { return parseTtl(this.config.get("JWT_REFRESH_TTL"), 2592000); }
   private lockoutMax() { return Number(this.config.get("AUTH_LOCKOUT_MAX_ATTEMPTS") ?? 5); }
@@ -49,6 +53,9 @@ export class AuthService {
     const tokens = await this.issueTokens(user, randomUUID(), meta);
     // Queued: a mail hiccup must never block signup.
     await this.notifications.notifyWelcome(user).catch(() => undefined);
+    await this.notifications
+      .notifyEmailVerification(user, verification.token, verification.expiresAt)
+      .catch(() => undefined);
     return { user: this.safeUser(user), ...tokens, emailVerification: { required: true, expiresAt: verification.expiresAt, devToken: this.config.get("NODE_ENV") !== "production" ? verification.token : undefined } };
   }
 
@@ -101,7 +108,86 @@ export class AuthService {
     if (user.emailVerified) return { ok: true, alreadyVerified: true };
     const verification = await issueEmailVerification(this.prisma, user.id);
     await this.audit.log({ actorId: user.id, actorEmail: user.email, action: "auth.email_verification_requested", entity: "User", entityId: user.id, ipAddress: meta?.ip, userAgent: meta?.ua });
+    await this.notifications
+      .notifyEmailVerification(user, verification.token, verification.expiresAt)
+      .catch((error: unknown) => console.warn(`verification email failed: ${(error as Error).message}`));
     return { ok: true, expiresAt: verification.expiresAt, devToken: this.config.get("NODE_ENV") !== "production" ? verification.token : undefined };
+  }
+
+  /**
+   * Always answers `{ ok: true }` so the endpoint cannot be used to probe which
+   * emails exist. A real account gets a one-time, 30-minute token by email.
+   */
+  async forgotPassword(email: string, meta?: { ip?: string; ua?: string }) {
+    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+    if (!user || user.status !== "ACTIVE") return { ok: true };
+
+    const raw = createRawToken(24);
+    const tokenHash = hashToken(raw);
+    const expiresAt = new Date(Date.now() + 30 * 60_000);
+    await this.prisma.$transaction([
+      this.prisma.emailVerificationToken.updateMany({
+        where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null },
+        data: { consumedAt: new Date() },
+      }),
+      this.prisma.emailVerificationToken.create({
+        data: { userId: user.id, tokenHash, purpose: "PASSWORD_RESET", expiresAt },
+      }),
+    ]);
+    await this.notifications
+      .notifyPasswordReset(user, raw)
+      .catch((error: unknown) => console.warn(`reset email failed: ${(error as Error).message}`));
+    await this.audit.log({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: "auth.password_reset.requested",
+      entity: "User",
+      entityId: user.id,
+      ipAddress: meta?.ip,
+      userAgent: meta?.ua,
+    });
+    return {
+      ok: true,
+      expiresAt,
+      ...(this.config.get("NODE_ENV") !== "production" ? { devToken: raw } : {}),
+    };
+  }
+
+  async resetPassword(token: string, password: string, meta?: { ip?: string; ua?: string }) {
+    const record = await this.prisma.emailVerificationToken.findUnique({
+      where: { tokenHash: hashToken(token) },
+      include: { user: true },
+    });
+    if (
+      !record ||
+      record.consumedAt ||
+      record.expiresAt < new Date() ||
+      record.purpose !== "PASSWORD_RESET" ||
+      record.user.status !== "ACTIVE"
+    ) {
+      throw new UnauthorizedException("Invalid or expired reset token");
+    }
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash: hashPassword(password) } }),
+      this.prisma.emailVerificationToken.update({ where: { id: record.id }, data: { consumedAt: now } }),
+      this.prisma.emailVerificationToken.updateMany({
+        where: { userId: record.userId, purpose: "PASSWORD_RESET", consumedAt: null },
+        data: { consumedAt: now },
+      }),
+      // Every existing session dies with the old password.
+      this.prisma.refreshToken.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: now } }),
+    ]);
+    await this.audit.log({
+      actorId: record.userId,
+      actorEmail: record.user.email,
+      action: "auth.password_reset.completed",
+      entity: "User",
+      entityId: record.userId,
+      ipAddress: meta?.ip,
+      userAgent: meta?.ua,
+    });
+    return { ok: true };
   }
 
   async refresh(refreshToken: string, meta?: { ip?: string; ua?: string }) {

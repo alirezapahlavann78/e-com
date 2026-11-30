@@ -12,7 +12,17 @@ interface StatusHistory { id: string; fromStatus?: string | null; toStatus: stri
 interface Note { id: string; body: string; actorEmail?: string | null; createdAt: string }
 interface Shipment { id: string; carrier?: string | null; service?: string | null; trackingNumber?: string | null; status: string; shippedAt?: string | null; deliveredAt?: string | null; createdAt: string }
 interface Invoice { id: string; number: string; issuedAt: string; total: string }
-interface Refund { id: string; amount: string; status: string; reason?: string | null; createdAt: string }
+interface Refund {
+  id: string;
+  amount: string;
+  status: string;
+  method?: string | null;
+  reason?: string | null;
+  providerRef?: string | null;
+  failureReason?: string | null;
+  processedBy?: string | null;
+  createdAt: string;
+}
 interface ReturnRequest { id: string; status: string; reason: string; customerNote?: string | null; adminNote?: string | null; requestedAt: string; refunds: Refund[] }
 interface Order {
   id: string; number: string; email: string; status: string; paymentStatus: string; currency: string;
@@ -37,6 +47,11 @@ const RETURN_LABELS: Record<string, string> = {
   REQUESTED: "درخواست‌شده", APPROVED: "تأییدشده", REJECTED: "ردشده", RECEIVED: "دریافت‌شده", REFUNDED: "بازپرداخت‌شده", CLOSED: "بسته‌شده",
 };
 const REFUND_LABELS: Record<string, string> = { PENDING: "در انتظار", APPROVED: "تأییدشده", PROCESSED: "پردازش‌شده", FAILED: "ناموفق" };
+const REFUND_METHOD_LABELS: Record<string, string> = {
+  GATEWAY: "درگاه (خودکار)",
+  MANUAL: "دستی (واریز بانکی)",
+  STORE_CREDIT: "اعتبار فروشگاه",
+};
 
 const ORDER_STATUS_OPTIONS = ["PENDING", "AWAITING_PAYMENT", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED", "RETURN_REQUESTED"];
 const PAYMENT_STATUS_OPTIONS = ["PENDING", "AUTHORIZED", "PAID", "FAILED", "REFUNDED"];
@@ -59,7 +74,14 @@ export default function OrderDetailPage() {
   const [statusForm, setStatusForm] = useState({ status: "", paymentStatus: "", note: "" });
   const [noteBody, setNoteBody] = useState("");
   const [shipmentForm, setShipmentForm] = useState({ carrier: "", service: "", trackingNumber: "", status: "PENDING" });
-  const [refundForm, setRefundForm] = useState({ amount: "", reason: "", status: "PENDING", returnRequestId: "" });
+  const [refundForm, setRefundForm] = useState({
+    amount: "",
+    reason: "",
+    method: "GATEWAY",
+    reference: "",
+    returnRequestId: "",
+  });
+  const [refundConfig, setRefundConfig] = useState<{ gatewaySupported: boolean; hint: string } | null>(null);
   const [lastInvoice, setLastInvoice] = useState<Invoice | null>(null);
 
   const load = useCallback(async () => {
@@ -77,6 +99,18 @@ export default function OrderDetailPage() {
   }, [orderId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    adminApi<{ refund?: { gatewaySupported: boolean; hint: string } }>("/admin/payments/config")
+      .then((config) => {
+        if (config?.refund) {
+          setRefundConfig(config.refund);
+          // Never defaults to GATEWAY when the provider has no refund API.
+          if (!config.refund.gatewaySupported) setRefundForm((current) => ({ ...current, method: "MANUAL" }));
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -388,23 +422,39 @@ export default function OrderDetailPage() {
                   method: "POST",
                   body: JSON.stringify({
                     amount: Number(refundForm.amount),
+                    method: refundForm.method,
+                    reference: refundForm.reference || undefined,
                     reason: refundForm.reason || undefined,
-                    status: refundForm.status || undefined,
                     returnRequestId: refundForm.returnRequestId || undefined,
                   }),
                 });
-                setRefundForm({ amount: "", reason: "", status: "PENDING", returnRequestId: "" });
+                setRefundForm({ amount: "", reason: "", method: refundForm.method, reference: "", returnRequestId: "" });
               });
             }}
           >
+            {refundConfig ? (
+              <p className={`rounded-lg px-3 py-2 text-xs leading-6 ${refundConfig.gatewaySupported ? "bg-emerald-500/10" : "bg-amber-500/10"}`}>
+                {refundConfig.hint}
+              </p>
+            ) : null}
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>مبلغ (تومان) *</Label><Input required type="number" dir="ltr" value={refundForm.amount} onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })} /></div>
+              <div><Label>مبلغ (تومان) *</Label><Input required type="number" min={1} dir="ltr" value={refundForm.amount} onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })} /></div>
               <div>
-                <Label>وضعیت</Label>
-                <Select value={refundForm.status} onChange={(e) => setRefundForm({ ...refundForm, status: e.target.value })}>
-                  {["PENDING", "APPROVED", "PROCESSED", "FAILED"].map((s) => <option key={s} value={s}>{REFUND_LABELS[s]}</option>)}
+                <Label>روش بازپرداخت</Label>
+                <Select value={refundForm.method} onChange={(e) => setRefundForm({ ...refundForm, method: e.target.value })}>
+                  {["GATEWAY", "MANUAL", "STORE_CREDIT"].map((m) => (
+                    <option key={m} value={m} disabled={m === "GATEWAY" && refundConfig?.gatewaySupported === false}>
+                      {REFUND_METHOD_LABELS[m]}
+                    </option>
+                  ))}
                 </Select>
               </div>
+              {refundForm.method !== "GATEWAY" ? (
+                <div>
+                  <Label>{refundForm.method === "MANUAL" ? "شماره پیگیری واریز" : "شناسه اعتبار"}</Label>
+                  <Input dir="ltr" value={refundForm.reference} onChange={(e) => setRefundForm({ ...refundForm, reference: e.target.value })} placeholder={refundForm.method === "MANUAL" ? "مثلاً 123456789" : "اختیاری"} />
+                </div>
+              ) : null}
               <div><Label>دلیل</Label><Input value={refundForm.reason} onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })} /></div>
               <div>
                 <Label>مرتبط با مرجوعی</Label>
@@ -414,15 +464,24 @@ export default function OrderDetailPage() {
                 </Select>
               </div>
             </div>
+            <p className="text-[11px] opacity-60">
+              مبلغ قابل برگشت = مبلغ پرداخت منهای بازپرداخت‌های پردازش‌شده. بازپرداخت کامل، سفارش را REFUNDED می‌کند و موجودی انبار را برمی‌گرداند.
+            </p>
             <div className="flex justify-end"><Button type="submit" disabled={busy || !refundForm.amount}>ثبت بازپرداخت</Button></div>
           </form>
           {order.refunds.length > 0 && (
             <div className="space-y-2 border-t p-4 text-sm">
               {order.refunds.map((f) => (
-                <div key={f.id} className="flex items-center justify-between rounded-lg bg-black/5 p-2 text-xs dark:bg-[var(--panel-2)]">
-                  <span>{money(f.amount)}</span>
-                  <StatusBadge status={f.status} kind="refund" />
-                  <span className="opacity-50">{dateTime(f.createdAt)}</span>
+                <div key={f.id} className="rounded-lg bg-black/5 p-2 text-xs dark:bg-[var(--panel-2)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>{money(f.amount)}</span>
+                    <span className="opacity-70">{REFUND_METHOD_LABELS[f.method ?? ""] ?? f.method ?? "—"}</span>
+                    <StatusBadge status={f.status} kind="refund" />
+                    <span className="opacity-50">{dateTime(f.createdAt)}</span>
+                  </div>
+                  {f.providerRef ? <p className="mt-1 opacity-70" dir="ltr">Ref: {f.providerRef}</p> : null}
+                  {f.failureReason ? <p className="mt-1 text-red-500">خطا: {f.failureReason}</p> : null}
+                  {f.processedBy ? <p className="mt-1 opacity-50">توسط {f.processedBy}</p> : null}
                 </div>
               ))}
             </div>

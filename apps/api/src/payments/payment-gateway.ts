@@ -44,10 +44,29 @@ export interface VerifyPaymentResult {
   raw: Record<string, unknown>;
 }
 
+export interface RefundInput {
+  authority: string;
+  amount: number;
+  currency: string;
+  refId?: string;
+  reason?: string;
+}
+
+export interface RefundResult {
+  /** `UNSUPPORTED` means the provider has no refund API — a human has to do it in their panel. */
+  status: "PROCESSED" | "FAILED" | "UNSUPPORTED";
+  refId?: string;
+  message?: string;
+  raw: Record<string, unknown>;
+}
+
 export interface PaymentGateway {
   readonly provider: PaymentProviderName;
+  /** Whether `refund()` can actually move money at the provider. */
+  readonly refundSupported: boolean;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
   verifyPayment(input: VerifyPaymentInput): Promise<VerifyPaymentResult>;
+  refund?(input: RefundInput): Promise<RefundResult>;
 }
 
 export class PaymentGatewayError extends Error {
