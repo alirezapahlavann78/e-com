@@ -26,7 +26,7 @@ export default async function HomePage() {
   // Fallback keeps the storefront usable before the CMS page is published.
   return (
     <div className="shell section">
-      <p className="eyebrow">آگاهی — کالکشن پاییز</p>
+      <p className="eyebrow">ملو — کالکشن پاییز</p>
       <h1 className="display-xl mt-4 max-w-2xl">پوشاکی که با تو نفس می‌کشد</h1>
       <p className="lead mt-6 max-w-xl">
         پارچه‌های طبیعی، برش‌های آرام و دوخت ماندگار. برای دیدن کالکشن کامل به فروشگاه بروید.

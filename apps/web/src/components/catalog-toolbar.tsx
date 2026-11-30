@@ -34,7 +34,7 @@ export function CatalogToolbar({
         }}
         className="rounded-full border border-[var(--line)] bg-[var(--panel)] px-4 py-2 text-xs"
       >
-        <option value="">پیشنهاد آگاهی</option>
+        <option value="">پیشنهاد ملو</option>
         {Object.entries(sortLabels).map(([value, label]) => (
           <option key={value} value={value}>
             {label}

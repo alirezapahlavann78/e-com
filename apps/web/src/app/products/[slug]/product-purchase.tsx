@@ -73,7 +73,7 @@ export function ProductPurchase({ product, rating }: { product: PurchaseProduct;
               className="aspect-[4/5] w-full object-cover"
             />
           ) : (
-            <div className="flex aspect-[4/5] items-center justify-center text-sm tracking-[0.3em] text-[var(--muted)]">آگاهی</div>
+            <div className="flex aspect-[4/5] items-center justify-center text-sm tracking-[0.3em] text-[var(--muted)]">ملو</div>
           )}
           {onSale ? (
             <span className="absolute right-4 top-4 badge bg-[var(--accent)] text-white">
@@ -225,7 +225,7 @@ export function ProductPurchase({ product, rating }: { product: PurchaseProduct;
             <dl className="mt-3 space-y-2 text-[13px] text-[var(--muted)]">
               <div className="flex justify-between">
                 <dt>برند</dt>
-                <dd>{product.brand ?? "آگاهی"}</dd>
+                <dd>{product.brand ?? "ملو"}</dd>
               </div>
               <div className="flex justify-between">
                 <dt>کد محصول</dt>

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { api } from "../lib/api";
@@ -35,7 +36,7 @@ export async function SiteHeader() {
 export async function SiteFooter() {
   const layout = await getLayout();
   const footer = layout.footer ?? {};
-  const brand = layout.header?.brand ?? "آگاهی";
+  const brand = layout.header?.brand ?? "ملو";
   const columns =
     footer.columns ??
     [
@@ -60,7 +61,16 @@ export async function SiteFooter() {
     <footer className="mt-24 bg-[var(--ink)] text-[#c8bfae]">
       <div className="shell grid gap-12 py-16 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
-          <p className="text-xl font-bold tracking-[0.2em] text-white">{brand}</p>
+          <span className="inline-flex rounded-2xl bg-[#f7f1e8] px-5 py-4 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.8)]">
+            <Image
+              src="/brand/melo-logo.png"
+              alt="MELO FASHION"
+              width={900}
+              height={785}
+              className="h-20 w-auto"
+            />
+          </span>
+          <p className="mt-4 text-lg font-bold tracking-[0.3em] text-white">{brand}</p>
           <p className="mt-5 max-w-xs text-sm leading-7">
             {footer.about ?? footer.text ?? "پوشاک مینیمال با تولید محدود و پارچه‌های طبیعی."}
           </p>

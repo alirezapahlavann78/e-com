@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "آگاهی — پوشاک مینیمال ایرانی";
+export const alt = "ملو — پوشاک مینیمال ایرانی";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -21,9 +21,9 @@ export default async function OpengraphImage() {
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div style={{ width: 46, height: 46, borderRadius: 999, border: "3px solid #d8bd97", display: "flex" }} />
-          <div style={{ fontSize: 22, letterSpacing: 10, color: "#d8bd97" }}>AGHACI</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 30, letterSpacing: 18, color: "#f4e8da", fontWeight: 600 }}>MELO</div>
+          <div style={{ fontSize: 12, letterSpacing: 14, color: "#c9a888" }}>FASHION</div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -35,7 +35,7 @@ export default async function OpengraphImage() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 20, color: "#8d8069" }}>
-          <span>aghaci</span>
+          <span>melofashion</span>
           <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ width: 60, height: 2, background: "#a9713f", display: "flex" }} />
             storefront

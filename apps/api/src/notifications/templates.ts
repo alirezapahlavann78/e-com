@@ -27,12 +27,13 @@ type Data = Record<string, unknown>;
 const money = (value: unknown) => `${Math.round(Number(value ?? 0)).toLocaleString("fa-IR")} تومان`;
 const text = (value: unknown) => (value == null || value === "" ? "" : String(value));
 
-function layout(title: string, rows: string[], footer = "فروشگاه آگاهی — پوشاک دست‌دوز") {
+function layout(title: string, rows: string[], footer = "MELO FASHION (ملو) — پوشاک مینیمال دست‌دوز") {
   return `<!doctype html><html dir="rtl" lang="fa"><body style="margin:0;background:#f6f3ee;font-family:Tahoma,Segoe UI,sans-serif;color:#231f1c">
   <div style="max-width:560px;margin:0 auto;padding:32px 20px">
     <div style="background:#1d1a17;color:#f6f3ee;border-radius:18px 18px 0 0;padding:22px 26px">
-      <div style="font-size:13px;letter-spacing:.18em;opacity:.7">AGHACI</div>
-      <div style="font-size:20px;margin-top:6px">${title}</div>
+      <div style="font-size:17px;letter-spacing:.4em;color:#f4e8da;font-weight:600">MELO</div>
+      <div style="font-size:9px;letter-spacing:.34em;color:#c9a888;margin-top:5px">F A S H I O N</div>
+      <div style="font-size:20px;margin-top:14px">${title}</div>
     </div>
     <div style="background:#ffffff;border:1px solid #e7e0d6;border-top:0;border-radius:0 0 18px 18px;padding:26px">
       ${rows.join("\n")}
@@ -64,7 +65,7 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
       const number = text(data.orderNumber);
       const title = `سفارش ${number} ثبت شد`;
       return {
-        subject: `ثبت سفارش ${number} — آگاهی`,
+        subject: `ثبت سفارش ${number} — ملو`,
         text: [
           `سفارش شما با شماره ${number} ثبت شد.`,
           `مبلغ کل: ${money(data.total)}`,
@@ -84,7 +85,7 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
     case "payment.paid": {
       const number = text(data.orderNumber);
       return {
-        subject: `پرداخت سفارش ${number} تأیید شد — آگاهی`,
+        subject: `پرداخت سفارش ${number} تأیید شد — ملو`,
         text: [
           `پرداخت سفارش ${number} با موفقیت انجام شد.`,
           data.refId ? `کد پیگیری: ${text(data.refId)}` : "",
@@ -107,7 +108,7 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
     case "order.shipped": {
       const number = text(data.orderNumber);
       return {
-        subject: `سفارش ${number} ارسال شد — آگاهی`,
+        subject: `سفارش ${number} ارسال شد — ملو`,
         text: [
           `سفارش ${number} تحویل پست شد.`,
           data.trackingNumber ? `کد رهگیری: ${text(data.trackingNumber)}` : "",
@@ -126,7 +127,7 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
     case "refund.processed": {
       const number = text(data.orderNumber);
       return {
-        subject: `بازپرداخت سفارش ${number} انجام شد — آگاهی`,
+        subject: `بازپرداخت سفارش ${number} انجام شد — ملو`,
         text: [
           `مبلغ ${money(data.amount)} برای سفارش ${number} بازگردانده شد.`,
           data.reference ? `کد پیگیری بازپرداخت: ${text(data.reference)}` : "",
@@ -145,7 +146,7 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
     case "auth.verify": {
       const link = text(data.link);
       return {
-        subject: "تأیید ایمیل حساب آگاهی",
+        subject: "تأیید ایمیل حساب ملو",
         text: ["برای تأیید ایمیل حساب خود این لینک را باز کنید:", link, data.expiresAt ? `انقضا: ${text(data.expiresAt)}` : ""]
           .filter(Boolean)
           .join("\n"),
@@ -159,7 +160,7 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
     case "auth.password_reset": {
       const link = text(data.link);
       return {
-        subject: "بازیابی رمز عبور — آگاهی",
+        subject: "بازیابی رمز عبور — ملو",
         text: ["برای تعیین رمز جدید این لینک را باز کنید:", link, "اگر درخواست نداده‌اید، این ایمیل را نادیده بگیرید."].join("\n"),
         html: layout("بازیابی رمز عبور", [
           `<p style="font-size:14px;line-height:2">درخواست تغییر رمز عبور ثبت شد. لینک زیر ۳۰ دقیقه اعتبار دارد.</p>`,
@@ -170,7 +171,7 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
     }
     case "auth.welcome": {
       return {
-        subject: "به آگاهی خوش آمدید",
+        subject: "به ملو خوش آمدید",
         text: `سلام ${text(data.name) || "دوست عزیز"}، حساب شما ساخته شد.`,
         html: layout("خوش آمدید", [
           `<p style="font-size:14px;line-height:2">سلام ${text(data.name) || "دوست عزیز"}، حساب شما ساخته شد. کالکشن‌های جدید هر هفته اضافه می‌شوند.</p>`,
@@ -181,8 +182,8 @@ export function buildTemplate(template: NotificationTemplate, data: Data): Rende
     default: {
       const stamp = new Date().toLocaleString("fa-IR");
       return {
-        subject: "پیام آزمایشی — آگاهی",
-        text: `این یک پیام آزمایشی از پنل مدیریت آگاهی است. زمان: ${stamp}`,
+        subject: "پیام آزمایشی — ملو",
+        text: `این یک پیام آزمایشی از پنل مدیریت ملو است. زمان: ${stamp}`,
         html: layout("پیام آزمایشی", [
           `<p style="font-size:14px;line-height:2">این پیام از پنل مدیریت ارسال شد تا مسیر ایمیل/پیامک تست شود.</p>`,
           row("زمان", stamp),

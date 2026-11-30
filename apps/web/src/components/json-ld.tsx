@@ -18,8 +18,8 @@ export function organizationJsonLd(baseUrl: string) {
     {
       "@context": "https://schema.org",
       "@type": "Organization",
-      name: "آگاهی",
-      alternateName: "AGHACI",
+      name: "ملو",
+      alternateName: "MELO",
       url: base,
       logo: `${base}/icon.svg`,
       description: "پوشاک مینیمال ایرانی با تولید محدود و پارچه‌های طبیعی.",
@@ -35,7 +35,7 @@ export function organizationJsonLd(baseUrl: string) {
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: "آگاهی",
+      name: "ملو",
       url: base,
       inLanguage: "fa-IR",
       potentialAction: {

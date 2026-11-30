@@ -89,8 +89,8 @@ pnpm db:seed       # attaches colour attributes + backfills existing catalogues
 pnpm dev           # terminal 2
 ```
 
-- `curl '/api/catalog/facets?brand=AGHACI'` → 5 colours / 8 sizes / brand count.
-- `curl '/api/catalog/products?color=color-3&size=size-m&brand=AGHACI'` → the cream coat only.
+- `curl '/api/catalog/facets?brand=MELO'` → 5 colours / 8 sizes / brand count.
+- `curl '/api/catalog/products?color=color-3&size=size-m&brand=MELO'` → the cream coat only.
 - `curl '/api/catalog/products?q=پالتو&inStock=true'` → search is no longer dropped by the in-stock filter.
 - `PATCH /api/cart/gift` → `GET /api/cart` echoes `giftWrap/giftNote`; `POST /api/checkout` returns an order
   carrying the same gift fields (checked end to end, order `AG-MWO78EBA`).

@@ -44,7 +44,7 @@ export function ProductCard({ product, priority }: { product: ProductCardData; p
               className="primary"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-xs tracking-[0.3em] text-[var(--muted)]">آگاهی</div>
+            <div className="flex h-full items-center justify-center text-xs tracking-[0.3em] text-[var(--muted)]">ملو</div>
           )}
           {secondary ? (
             // eslint-disable-next-line @next/next/no-img-element

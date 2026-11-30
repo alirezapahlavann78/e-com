@@ -27,7 +27,7 @@ loadEnv();
 const here = dirname(fileURLToPath(import.meta.url));
 const schemaPath = join(here, "..", "prisma", "schema.prisma");
 const reset = process.argv.includes("--reset");
-const url = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55432/ecom_aghaci";
+const url = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo";
 
 /** Encodings that can store Persian/Arabic text. SQL_ASCII passes bytes through. */
 const ACCEPTED_ENCODINGS = new Set(["UTF8", "SQL_ASCII"]);

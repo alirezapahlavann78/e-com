@@ -63,7 +63,7 @@ export default function CmsPagesList() {
             {
               type: "rich_text",
               config: {
-                eyebrow: "آگاهی",
+                eyebrow: "ملو",
                 title: form.title,
                 body: "این متن را از صفحه‌ساز ویرایش کنید.",
               },

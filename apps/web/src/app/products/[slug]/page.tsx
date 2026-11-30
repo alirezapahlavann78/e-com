@@ -64,7 +64,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     description: product.seo?.metaDescription ?? product.shortDescription ?? product.description ?? undefined,
     sku: product.sku ?? undefined,
     image: (product.images ?? []).map((image) => absoluteUrl(image.url)),
-    brand: { "@type": "Brand", name: product.brand ?? "آگاهی" },
+    brand: { "@type": "Brand", name: product.brand ?? "ملو" },
     url: `${SITE_URL}/products/${product.slug}`,
     ...(price != null
       ? {
@@ -75,7 +75,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
             priceCurrency: "IRR",
             itemCondition: "https://schema.org/NewCondition",
             availability: stockTotal > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-            seller: { "@type": "Organization", name: "آگاهی" },
+            seller: { "@type": "Organization", name: "ملو" },
           },
         }
       : {}),

@@ -499,7 +499,7 @@ export async function PageRenderer({ sections }: { sections: Section[] }) {
         case "video":
           return <VideoSection key={section.id} config={config} />;
         case "brand_carousel": {
-          const brands: string[] = config.items?.map((item: any) => item.label ?? item.name) ?? ["AGHACI", "Noor", "Atelier"];
+          const brands: string[] = config.items?.map((item: any) => item.label ?? item.name) ?? ["MELO", "Noor", "Atelier"];
           return (
             <section key={section.id} className="shell section">
               <div className="marquee-track gap-14 text-[var(--muted)]">

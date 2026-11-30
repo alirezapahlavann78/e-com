@@ -352,7 +352,7 @@ export default function AccountPage() {
   }
 
   const fullName = useMemo(
-    () => [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "کاربر آگاهی",
+    () => [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "کاربر ملو",
     [user],
   );
 
@@ -364,7 +364,7 @@ export default function AccountPage() {
         <div className="mx-auto grid max-w-4xl items-center gap-10 md:grid-cols-2">
           <div>
             <p className="eyebrow">حساب کاربری</p>
-            <h1 className="display-lg mt-3">به آگاهی خوش آمدید</h1>
+            <h1 className="display-lg mt-3">به ملو خوش آمدید</h1>
             <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
               با ورود به حساب، سفارش‌ها را پیگیری کنید، آدرس‌ها و سایزها را ذخیره کنید و از تخفیف‌های اعضا باخبر شوید.
             </p>

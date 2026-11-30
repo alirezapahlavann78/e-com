@@ -1,7 +1,7 @@
-# دفترچهٔ دستورات پروژه — آگاهی
+# دفترچهٔ دستورات پروژه — MELO FASHION (ملو)
 
 همهٔ دستورهای لازم برای نصب، اجرا، دیتابیس، پرداخت، پیام‌ها و عیب‌یابی، با توضیح کوتاه هر کدام.
-دستورها را از **ریشهٔ پروژه** (`e-commerc-aghaci`) اجرا کن. نسخهٔ PowerShell ویندوز و معادل macOS/Linux هر دو آمده‌اند.
+دستورها را از **ریشهٔ پروژه** (`e-commerc-melo`) اجرا کن. نسخهٔ PowerShell ویندوز و معادل macOS/Linux هر دو آمده‌اند.
 
 > هر دستور با `pnpm` اجرا می‌شود و pnpm از طریق Corepack فعال می‌شود:
 > ```powershell
@@ -10,6 +10,12 @@
 > ```
 
 ---
+
+> **برند:** نام فارسی سایت «ملو» و لوگوتایپ لاتین آن «MELO / FASHION» است. فایل‌های لوگو در
+> `apps/web/public/brand/` و `apps/admin/public/brand/` هستند (`melo-logo.png` = لوگوی کامل،
+> `melo-mark.png` = مونوگرام، `melo-og.png` = کارت اشتراک‌گذاری). فاوآیکون `apps/web/src/app/icon.png`
+> و ایمیل‌ها/فاکتورها هم با همان لوگوتایپ متنی برند شده‌اند. برای تغییر رنگ برند، متغیرهای CSS در
+> `apps/web/src/app/globals.css` و `apps/admin/src/app/globals.css` را ببینید.
 
 ## ۱) نصب اولیه (یک‌بار)
 
@@ -36,7 +42,7 @@ cp .env.example .env             # مک/لینوکس
 ```env
 JWT_ACCESS_SECRET=یک-رشته-تصادفی-بلند
 JWT_REFRESH_SECRET=یک-رشته-تصادفی-دیگر
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/ecom_aghaci
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo
 ```
 
 > `.env` در `.gitignore` است و هرگز کامیت نمی‌شود. بدون آن، API بالا می‌آید ولی **لاگین توکن خالی برمی‌گرداند** (خطای secret).
@@ -56,7 +62,7 @@ pnpm db:local
 خروجی موفق:
 
 ```
-✔ PostgreSQL ready on postgresql://postgres:postgres@127.0.0.1:55432/ecom_aghaci (db encoding: UTF8)
+✔ PostgreSQL ready on postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo (db encoding: UTF8)
 ```
 
 **ترمینال ۲ — ساخت ساختار و دادهٔ نمونه:**
@@ -77,6 +83,14 @@ pnpm db:seed                     # دادهٔ نمونه: محصول، دسته�
 | `pnpm db:reset` | پاک‌کردن schema عمومی و ساخت دوباره |
 | `pnpm db:seed` | دادهٔ نمونه؛ چندبار اجرا بی‌خطر است |
 | `pnpm setup` | زنجیرهٔ کامل: generate + build + setup + seed (دیتابیس باید روشن باشد) |
+
+> **تغییر برند:** نام دیتابیس پیش‌فرض حالا `ecom_melo` است. اگر دیتابیس قبلی (`ecom_aghaci`) را با داده
+> دارید، یا `DATABASE_URL` را دست نزنید یا یک‌بار نامش را عوض کنید:
+> ```powershell
+> psql $env:DATABASE_URL -c "ALTER DATABASE ecom_aghaci RENAME TO ecom_melo;"
+> ```
+> (بدون `psql` هم می‌توانید دیتابیس را پاک و از نو بسازید: `pnpm db:local:fresh && pnpm db:setup && pnpm db:seed`.)
+> جزئیات برند در `docs/branding.md`.
 
 ### بعد از هر تغییر در `schema.prisma`
 
@@ -118,14 +132,14 @@ pnpm --filter @ecom/admin dev
 
 | نقش | ایمیل | رمز |
 | --- | --- | --- |
-| مدیر | `admin@aghaci.local` | `Admin@12345` |
+| مدیر | `admin@melo.local` | `Admin@12345` |
 | مشتری نمونه | `sara@example.com` / `reza@example.com` | `Customer@123` |
 
 ```powershell
 pnpm user:list                                   # فهرست کاربران
 pnpm user:unlock                                 # باز کردن قفل همهٔ حساب‌ها
-pnpm --filter @ecom/db exec node scripts/account.mjs unlock --email=admin@aghaci.local
-pnpm --filter @ecom/db exec node scripts/account.mjs passwd --email=admin@aghaci.local --password=Admin@12345
+pnpm --filter @ecom/db exec node scripts/account.mjs unlock --email=admin@melo.local
+pnpm --filter @ecom/db exec node scripts/account.mjs passwd --email=admin@melo.local --password=Admin@12345
 ```
 
 > قفل بعد از ۵ رمز اشتباه (`AUTH_LOCKOUT_MAX_ATTEMPTS`) به مدت ۱۵ دقیقه فعال می‌شود.
@@ -203,7 +217,7 @@ MAIL_PORT=587
 MAIL_SECURE=false
 MAIL_USER=
 MAIL_PASSWORD=
-MAIL_FROM="آگاهی <no-reply@aghaci.local>"
+MAIL_FROM="ملو <no-reply@melo.local>"
 MAIL_FILE_DIR=uploads/mail
 
 # پیامک — اگر کلید خالی باشد، متن با پیشوند [sms:log] در لاگ ثبت می‌شود
@@ -294,7 +308,12 @@ kill -9 <PID>
 
 ---
 
-## ۱۰) مستندات اسپرینت‌ها
+## ۱۰) برند و مستندات
+
+راهنمای لوگو، رنگ‌ها و همهٔ جاهایی که برند استفاده شده: `docs/branding.md`.
+لوگوها: `apps/web/public/brand/` و `apps/admin/public/brand/` — فاوآیکون: `apps/web/src/app/icon.png`.
+
+## ۱۱) مستندات اسپرینت‌ها
 
 `docs/sprint-0.md` تا `docs/sprint-19.md` — هر فایل شرح اسپرینت، تصمیم‌ها و نتیجهٔ تست‌های همان مرحله است.
 خلاصهٔ معماری و راه‌اندازی کلی: `README.md`.

@@ -73,7 +73,7 @@ const products: ProductSeed[] = [
   {
     slug: "wool-wrap-coat",
     name: "پالتو پشمی کمربنددار",
-    brand: "AGHACI",
+    brand: "MELO",
     category: "women-outerwear",
     price: 6_850_000,
     compareAt: 7_900_000,
@@ -91,7 +91,7 @@ const products: ProductSeed[] = [
   {
     slug: "cashmere-crewneck",
     name: "پلیور کشمیر یقه‌گرد",
-    brand: "AGHACI",
+    brand: "MELO",
     category: "women-outerwear",
     price: 4_290_000,
     image: "/media/products/cashmere.jpg",
@@ -139,7 +139,7 @@ const products: ProductSeed[] = [
   {
     slug: "tailored-wool-blazer",
     name: "کت پشمی دو دکمه",
-    brand: "AGHACI",
+    brand: "MELO",
     category: "men-outerwear",
     price: 8_200_000,
     compareAt: 9_400_000,
@@ -156,7 +156,7 @@ const products: ProductSeed[] = [
   {
     slug: "linen-camp-shirt",
     name: "پیراهن کتان یقه‌آرسی",
-    brand: "AGHACI",
+    brand: "MELO",
     category: "men-shirts",
     price: 1_890_000,
     image: "/media/products/linen-shirt.jpg",
@@ -240,7 +240,7 @@ const products: ProductSeed[] = [
   {
     slug: "knit-cardigan",
     name: "کاردیگان بافت درشت",
-    brand: "AGHACI",
+    brand: "MELO",
     category: "women-outerwear",
     price: 3_290_000,
     image: "/media/products/cardigan.jpg",
@@ -261,7 +261,7 @@ const colorHex: Record<string, string> = {
 };
 
 async function seedUsers() {
-  const adminEmail = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@aghaci.local";
+  const adminEmail = process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@melo.local";
   const adminPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD ?? "Admin@12345";
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
@@ -404,8 +404,8 @@ async function seedCatalog() {
         name: parent.name,
         imageUrl: parent.image,
         sortOrder: index,
-        description: `مجموعه ${parent.name} آگاهی`,
-        seoTitle: `${parent.name} | آگاهی`,
+        description: `مجموعه ${parent.name} ملو`,
+        seoTitle: `${parent.name} | ملو`,
         seoDescription: `خرید ${parent.name} با طراحی مینیمال و پارچه‌های طبیعی.`,
       },
     });
@@ -458,7 +458,7 @@ async function seedCatalog() {
         lowStockThreshold: 5,
         seo: {
           create: {
-            metaTitle: `${item.name} | آگاهی`,
+            metaTitle: `${item.name} | ملو`,
             metaDescription: item.short,
           },
         },
@@ -750,7 +750,7 @@ async function seedReviews() {
   const reviews = [
     { rating: 5, title: "کیفیت عالی", body: "پارچه واقعاً خوبه و اندازه‌ها دقیق. حتماً بازم خرید می‌کنم." },
     { rating: 4, title: "ارزش خرید بالا", body: "رنگش کمی تیره‌تر از عکسه ولی کیفیت دوخت بی‌نظیره." },
-    { rating: 5, title: "دقیقاً همون چیزی که می‌خواستم", body: "بسته‌بندی شیک و ارسال سریع. ممنون از تیم آگاهی." },
+    { rating: 5, title: "دقیقاً همون چیزی که می‌خواستم", body: "بسته‌بندی شیک و ارسال سریع. ممنون از تیم ملو." },
   ];
   for (const [index, product] of productRows.entries()) {
     const existing = await prisma.productReview.findFirst({ where: { productId: product.id } });
@@ -813,7 +813,7 @@ async function seedCms() {
       config: {
         eyebrow: "کالکشن پاییز ۱۴۰۴",
         title: "پوشاکی که با تو نفس می‌کشد",
-        subtitle: "پارچه‌های طبیعی، برش‌های آرام و دوخت ماندگار. کالکشن جدید آگاهی حالا در دسترس است.",
+        subtitle: "پارچه‌های طبیعی، برش‌های آرام و دوخت ماندگار. کالکشن جدید ملو حالا در دسترس است.",
         ctaLabel: "کشف کالکشن",
         ctaHref: "/products",
         secondaryLabel: "داستان برند",
@@ -848,7 +848,7 @@ async function seedCms() {
     {
       type: "image_text",
       config: {
-        eyebrow: "درباره آگاهی",
+        eyebrow: "درباره ملو",
         title: "ساخته‌شده برای ماندن",
         body: "از سال ۱۳۹۶ با هدف تولید پوشاک کم‌تعداد و باکیفیت شروع کردیم. هر قطعه در کارگاه‌های کوچک تهران دوخته می‌شود و پارچه‌ها از تأمین‌کنندگان دارای گواهی انتخاب می‌شوند.",
         ctaLabel: "بیشتر بدانید",
@@ -887,14 +887,14 @@ async function seedCms() {
 
   const home = await prisma.page.upsert({
     where: { slug: "home" },
-    update: { title: "صفحه اصلی", type: "HOME", status: "PUBLISHED", metaTitle: "آگاهی | پوشاک مینیمال ایرانی", metaDescription: "خرید پوشاک با طراحی مینیمال، پارچه طبیعی و دوخت ماندگار." },
+    update: { title: "صفحه اصلی", type: "HOME", status: "PUBLISHED", metaTitle: "ملو | پوشاک مینیمال ایرانی", metaDescription: "خرید پوشاک با طراحی مینیمال، پارچه طبیعی و دوخت ماندگار." },
     create: {
       title: "صفحه اصلی",
       slug: "home",
       type: "HOME",
       status: "PUBLISHED",
       publishedAt: new Date(),
-      metaTitle: "آگاهی | پوشاک مینیمال ایرانی",
+      metaTitle: "ملو | پوشاک مینیمال ایرانی",
       metaDescription: "خرید پوشاک با طراحی مینیمال، پارچه طبیعی و دوخت ماندگار.",
     },
   });
@@ -924,10 +924,10 @@ async function seedCms() {
   const staticPages = [
     {
       slug: "about",
-      title: "درباره آگاهی",
+      title: "درباره ملو",
       type: "STATIC" as const,
       sections: [
-        { type: "rich_text", config: { title: "ما کی هستیم", body: "آگاهی یک برند پوشاک مستقل ایرانی است که از ۱۳۹۶ روی طراحی مینیمال و تولید محدود تمرکز دارد." } },
+        { type: "rich_text", config: { title: "ما کی هستیم", body: "ملو یک برند پوشاک مستقل ایرانی است که از ۱۳۹۶ روی طراحی مینیمال و تولید محدود تمرکز دارد." } },
         { type: "image_text", config: { title: "تولید کوچک، کیفیت بالا", body: "هر کالکشن در تیراژ محدود تولید می‌شود تا کیفیت دوخت و پارچه در بالاترین سطح بماند.", image: "/media/hero/atelier.jpg", align: "image-right" } },
       ],
     },
@@ -955,7 +955,7 @@ async function seedCms() {
         type: page.type,
         status: "PUBLISHED",
         publishedAt: new Date(),
-        metaTitle: `${page.title} | آگاهی`,
+        metaTitle: `${page.title} | ملو`,
       },
     });
     const version = await prisma.pageVersion.findFirst({ where: { pageId: row.id, isPublished: true } });
@@ -976,7 +976,7 @@ async function seedCms() {
     where: { key: "default" },
     update: {
       header: {
-        brand: "آگاهی",
+        brand: "MELO",
         tagline: "پوشاک مینیمال",
         announcement: "ارسال رایگان برای سفارش‌های بالای ۵ میلیون تومان",
         links: [
@@ -987,18 +987,18 @@ async function seedCms() {
         ],
       },
       footer: {
-        about: "آگاهی، پوشاک مینیمال با تولید محدود و پارچه‌های طبیعی.",
+        about: "ملو، پوشاک مینیمال با تولید محدود و پارچه‌های طبیعی.",
         columns: [
           { title: "خرید", links: [{ label: "همه محصولات", href: "/products" }, { label: "زنانه", href: "/categories/women" }, { label: "مردانه", href: "/categories/men" }] },
           { title: "پشتیبانی", links: [{ label: "ارسال و بازگشت", href: "/shipping-and-returns" }, { label: "حساب من", href: "/account" }] },
         ],
-        contact: { phone: "۰۲۱–۸۸۸۸۸۸۸۸", email: "hello@aghaci.local", address: "تهران، خیابان ولیعصر" },
+        contact: { phone: "۰۲۱–۸۸۸۸۸۸۸۸", email: "hello@melo.local", address: "تهران، خیابان ولیعصر" },
       },
     },
     create: {
       key: "default",
       header: {
-        brand: "آگاهی",
+        brand: "MELO",
         tagline: "پوشاک مینیمال",
         announcement: "ارسال رایگان برای سفارش‌های بالای ۵ میلیون تومان",
         links: [
@@ -1009,12 +1009,12 @@ async function seedCms() {
         ],
       },
       footer: {
-        about: "آگاهی، پوشاک مینیمال با تولید محدود و پارچه‌های طبیعی.",
+        about: "ملو، پوشاک مینیمال با تولید محدود و پارچه‌های طبیعی.",
         columns: [
           { title: "خرید", links: [{ label: "همه محصولات", href: "/products" }, { label: "زنانه", href: "/categories/women" }, { label: "مردانه", href: "/categories/men" }] },
           { title: "پشتیبانی", links: [{ label: "ارسال و بازگشت", href: "/shipping-and-returns" }, { label: "حساب من", href: "/account" }] },
         ],
-        contact: { phone: "۰۲۱–۸۸۸۸۸۸۸۸", email: "hello@aghaci.local", address: "تهران، خیابان ولیعصر" },
+        contact: { phone: "۰۲۱–۸۸۸۸۸۸۸۸", email: "hello@melo.local", address: "تهران، خیابان ولیعصر" },
       },
     },
   });
@@ -1039,10 +1039,10 @@ async function seedCms() {
 
 async function seedSettings() {
   const settings = [
-    ["store.name", { value: "آگاهی" }],
+    ["store.name", { value: "ملو" }],
     ["store.tagline", { value: "پوشاک مینیمال ایرانی" }],
     ["store.currency", { value: "TOMAN" }],
-    ["store.supportEmail", { value: "hello@aghaci.local" }],
+    ["store.supportEmail", { value: "hello@melo.local" }],
     ["store.supportPhone", { value: "۰۲۱–۸۸۸۸۸۸۸۸" }],
     ["shipping.freeThreshold", { value: 5_000_000 }],
     ["shipping.standardRate", { value: 89_000 }],

@@ -2,8 +2,8 @@
  * Local account maintenance: unlock locked accounts, reset a password, list users.
  *
  *   pnpm user:unlock                              # clear lockouts for every account
- *   pnpm user:unlock --email=admin@aghaci.local   # clear the lockout for one account
- *   pnpm user:passwd --email=admin@aghaci.local --password=Admin@12345
+ *   pnpm user:unlock --email=admin@melo.local   # clear the lockout for one account
+ *   pnpm user:passwd --email=admin@melo.local --password=Admin@12345
  *   pnpm user:list
  *
  * The password hash uses the same `scrypt:<salt>:<hash>` format as the API, so a
@@ -15,7 +15,7 @@ import { loadEnv } from "./load-env.mjs";
 
 loadEnv();
 
-const url = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55432/ecom_aghaci";
+const url = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo";
 
 const args = new Map(
   process.argv.slice(2).filter((raw) => raw !== "--").map((raw) => {

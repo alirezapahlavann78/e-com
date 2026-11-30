@@ -150,7 +150,7 @@ export default function ComparePage() {
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={item.image} alt={item.name} className="aspect-[3/4] w-full object-cover" />
                           ) : (
-                            <div className="flex aspect-[3/4] items-center justify-center text-[10px] tracking-[0.3em] text-[var(--muted)]">آگاهی</div>
+                            <div className="flex aspect-[3/4] items-center justify-center text-[10px] tracking-[0.3em] text-[var(--muted)]">ملو</div>
                           )}
                         </Link>
                         <p className="mt-3 text-[13px] font-semibold">{item.name}</p>

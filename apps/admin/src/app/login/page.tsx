@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -9,7 +10,7 @@ import { ApiError, adminApi, setAdminTokens } from "../../lib/api";
 
 export default function AdminLogin() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@aghaci.local");
+  const [email, setEmail] = useState("admin@melo.local");
   const [password, setPassword] = useState("Admin@12345");
   const [error, setError] = useState("");
   const [hint, setHint] = useState("");
@@ -62,7 +63,7 @@ export default function AdminLogin() {
       >
         <div className="absolute inset-0 bg-gradient-to-t from-[#15110d]/95 via-[#15110d]/70 to-[#15110d]/35" />
         <div className="relative">
-          <p className="text-[11px] tracking-[0.4em] text-[#d9b98f]">AGHACI · ADMIN</p>
+          <p className="text-[11px] tracking-[0.4em] text-[#d9b98f]">MELO · ADMIN</p>
           <h1 className="mt-8 max-w-md text-4xl font-bold leading-[1.35]">
             مدیریت فروشگاه،
             <br />
@@ -92,9 +93,15 @@ export default function AdminLogin() {
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent)] text-lg font-bold text-[var(--accent-ink)]">آ</span>
+              <Image
+                src="/brand/melo-mark.png"
+                alt="MELO"
+                width={800}
+                height={578}
+                className="h-11 w-auto rounded-2xl ring-1 ring-black/5"
+              />
               <div>
-                <p className="text-[13px] font-bold tracking-[0.3em]">AGHACI</p>
+                <p className="text-[13px] font-bold tracking-[0.3em]">MELO</p>
                 <p className="mt-0.5 text-[11px] text-[var(--muted)]">پنل مدیریت فروشگاه</p>
               </div>
             </div>
@@ -126,7 +133,7 @@ export default function AdminLogin() {
 
           <div className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3 text-[11px] leading-5 text-[var(--muted)]">
             <p className="font-semibold text-[var(--foreground)]">حساب نمایشی مدیر</p>
-            <p dir="ltr" className="mt-1">admin@aghaci.local · Admin@12345</p>
+            <p dir="ltr" className="mt-1">admin@melo.local · Admin@12345</p>
           </div>
         </div>
       </section>

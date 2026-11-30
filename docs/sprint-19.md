@@ -245,7 +245,7 @@ pnpm --filter @ecom/admin dev
 ```
 
 - فروشگاه: <http://localhost:3000>
-- پنل: <http://localhost:3001> — `admin@aghaci.local` / `Admin@12345`
+- پنل: <http://localhost:3001> — `admin@melo.local` / `Admin@12345`
 - مشتری: `sara@example.com` / `Customer@123`
 - API: <http://localhost:4000/api>
 

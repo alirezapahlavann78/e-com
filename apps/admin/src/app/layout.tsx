@@ -4,7 +4,7 @@ import "./globals.css";
 import AdminShell from "../components/admin-shell";
 
 export const metadata: Metadata = {
-  title: "پنل مدیریت آگاهی",
+  title: "پنل مدیریت ملو",
   description: "مدیریت فروشگاه، سفارش‌ها، محتوا و صفحه‌ساز",
 };
 

@@ -73,7 +73,7 @@ export function RecentlyViewedRail({ excludeSlug, title = "اخیراً دیده
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={item.image} alt={item.name} loading="lazy" className="aspect-[3/4] w-full object-cover transition duration-500 hover:scale-[1.03]" />
               ) : (
-                <div className="flex aspect-[3/4] items-center justify-center text-[10px] tracking-[0.3em] text-[var(--muted)]">آگاهی</div>
+                <div className="flex aspect-[3/4] items-center justify-center text-[10px] tracking-[0.3em] text-[var(--muted)]">ملو</div>
               )}
             </div>
             <p className="mt-2 truncate text-[12.5px] font-medium">{item.name}</p>
