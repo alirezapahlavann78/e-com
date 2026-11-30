@@ -71,7 +71,23 @@ export class AuthService {
 
   async login(dto: LoginDto, meta?: { ip?: string; ua?: string }) {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (!user) throw new UnauthorizedException("Invalid credentials");
+    if (!user) {
+      // Same status/shape as a wrong password, so the endpoint stays unexploitable.
+      // Outside production we add a hint: "wrong email" and "wrong password" look
+      // identical to the operator, and a stale/seeded-elsewhere database is by far
+      // the most common cause of a 401 on a fresh local install.
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid credentials",
+        remainingAttempts: this.lockoutMax(),
+        ...(this.config.get("NODE_ENV") === "production"
+          ? {}
+          : {
+              hint: `No account with email ${dto.email} in this database. Run \`pnpm user:list\` to see the accounts, \`pnpm db:seed\` to create the admin from ADMIN_BOOTSTRAP_EMAIL, and check that .env DATABASE_URL points at the database you seeded.`,
+            }),
+      });
+    }
     if (user.lockoutUntil && user.lockoutUntil > new Date()) throw this.lockedError(user.lockoutUntil);
     if (!verifyPassword(dto.password, user.passwordHash)) {
       const attempts = (user.failedLoginAttempts ?? 0) + 1;
