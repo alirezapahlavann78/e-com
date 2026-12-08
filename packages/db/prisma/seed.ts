@@ -1113,6 +1113,18 @@ main()
   })
   .catch(async (error) => {
     console.error(error);
+    if ((error as { code?: string })?.code === "P1001") {
+      console.error(
+        [
+          "\n  The database is not reachable.\n",
+          "  Start it with:",
+          "    pnpm db:start                                   # bundled Postgres in the background (pnpm db:stop to stop it)",
+          "    pnpm db:local                                   # same server, foreground (keep the terminal open)",
+          "    docker compose -f infra/docker-compose.yml up -d # Docker Postgres on 5432",
+          "",
+        ].join("\n"),
+      );
+    }
     await prisma.$disconnect();
     process.exit(1);
   });

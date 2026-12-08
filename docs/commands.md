@@ -53,17 +53,33 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo
 
 پروژه یک PostgreSQL 18 جاسازی‌شده (`embedded-postgres`) دارد که روی پورت **55432** بالا می‌آید.
 
-**ترمینال ۱ — دیتابیس (باز نگه دار):**
+### روشن‌کردن دیتابیس (دو گزینه)
+
+**گزینهٔ پیشنهادی — پس‌زمینه، بدون ترمینال باز:**
+
+```powershell
+pnpm db:start
+pnpm db:status     # ببینید روی چه پورت/دیتابیسی بالاست
+pnpm db:stop       # هر وقت کارتان تمام شد
+```
+
+`db:start` سرور را detached اجرا می‌کند، تا وقتی پورت پاسخ بدهد صبر می‌کند، pid را در
+`packages/db/.pgdata/daemon.pid` و لاگ را در `packages/db/.pgdata/postgres.log` می‌گذارد.
+
+**گزینهٔ دیگر — جلوِ چشم، در ترمینال جدا (باز نگه دار):**
 
 ```powershell
 pnpm db:local
 ```
 
-خروجی موفق:
+خروجی موفق (هر دو حالت):
 
 ```
 ✔ PostgreSQL ready on postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo (db encoding: UTF8)
 ```
+
+> اگر `pnpm db:start` بالا نیامد، ۱۵ خط آخر `packages/db/.pgdata/postgres.log` را ببینید؛
+> اغلب آنتی‌ویروس مسیر باینری‌های `embedded-postgres` را بلاک می‌کند و راه‌حل، Docker است.
 
 **ترمینال ۲ — ساخت ساختار و دادهٔ نمونه:**
 
@@ -76,7 +92,10 @@ pnpm db:seed                     # دادهٔ نمونه: محصول، دسته�
 
 | دستور | توضیح |
 | --- | --- |
-| `pnpm db:local` | روشن‌کردن Postgres جاسازی‌شده (داده در `packages/db/.pgdata`) |
+| `pnpm db:start` | روشن‌کردن Postgres جاسازی‌شده **در پس‌زمینه** (پیشنهادی) |
+| `pnpm db:status` | وضعیت سرور، پورت، pid و مسیر لاگ |
+| `pnpm db:stop` | خاموش‌کردن سروری که با `db:start` بالا آمده |
+| `pnpm db:local` | روشن‌کردن Postgres جاسازی‌شده در ترمینالِ باز (داده در `packages/db/.pgdata`) |
 | `pnpm db:local:fresh` | پاک‌کردن کلاستر و ساخت دوباره با UTF8 (دادهٔ لوکال پاک می‌شود) |
 | `pnpm db:generate` | تولید Prisma Client |
 | `pnpm db:setup` | اعمال DDL از schema + ترمیم ستون‌های جاافتاده |
@@ -277,7 +296,7 @@ pnpm --filter @ecom/api test                     # jest: refund-math، gateway-r
 | نشانه | علت | راه‌حل |
 | --- | --- | --- |
 | `Could not resolve host: github.com` | DNS/شبکهٔ سیستم، نه گیت | `nslookup github.com`، عوض‌کردن DNS (`1.1.1.1`)، VPN، `ipconfig /flushdns` |
-| `ECONNREFUSED 127.0.0.1:55432` | دیتابیس روشن نیست | `pnpm db:local` در ترمینال جدا |
+| `ECONNREFUSED 127.0.0.1:55432` / `P1001 Can't reach database server` | دیتابیس روشن نیست | `pnpm db:start` (پس‌زمینه) یا `pnpm db:local` در ترمینال جدا؛ بعد `pnpm db:setup && pnpm db:seed` |
 | `22P05 ... WIN1252` | کلاستر با انکودینگ ویندوز ساخته شده | `pnpm db:reset` یا `pnpm db:local:fresh` |
 | `P2022` / `column ... does not exist` | دیتابیس از schema عقب است | `pnpm db:generate && pnpm --filter @ecom/db build && pnpm db:setup` |
 | `column "paymentId" referenced in foreign key constraint does not exist` هنگام `db:setup` | دیتابیس قدیمی است و جدولش (مثلاً `Refund`) ستون تازهٔ schema را ندارد | دیتابیس را از نو بسازید: `pnpm db:reset && pnpm db:seed` — یا اگر داده مهم است، اول `ALTER TABLE "Refund" ADD COLUMN "paymentId" TEXT;` و بعد `pnpm db:setup`. از نسخهٔ فعلی، `db:setup` خودش این ستون‌ها را قبل از کلیدهای خارجی تعمیر می‌کند. |

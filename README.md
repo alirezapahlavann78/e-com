@@ -26,7 +26,8 @@ the **MELO / ملو** brand.
 
 ## Local setup
 1. Copy `.env.example` to `.env` and adjust secrets/URLs if needed.
-   `DATABASE_URL` defaults to the bundled Postgres (`pnpm db:local`, port 55432); the Docker alternative is
+   `DATABASE_URL` defaults to the bundled Postgres (`pnpm db:start` to run it in the background, `pnpm db:stop`
+   to shut it down; `pnpm db:local` runs the same server in the foreground, port 55432); the Docker alternative is
    commented out. `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` (default `admin@melo.local` /
    `Admin@12345`) are the credentials the seed creates for the admin panel.
 2. Start infrastructure:

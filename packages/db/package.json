@@ -22,7 +22,10 @@
     "db:local:fresh": "node scripts/dev-postgres.mjs --fresh",
     "user:unlock": "node scripts/account.mjs unlock",
     "user:passwd": "node scripts/account.mjs passwd",
-    "user:list": "node scripts/account.mjs list"
+    "user:list": "node scripts/account.mjs list",
+    "db:start": "node scripts/db-daemon.mjs start",
+    "db:stop": "node scripts/db-daemon.mjs stop",
+    "db:status": "node scripts/db-daemon.mjs status"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
