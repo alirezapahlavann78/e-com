@@ -125,7 +125,11 @@ function clearReadOnlyAttributes(dir) {
 async function stopStrayServer() {
   const daemonPid = readPidFile(join(logsDir, "daemon.pid"));
   const postmasterPid = readPidFile(join(dataDir, "postmaster.pid"));
-  const targets = [...new Set([daemonPid, postmasterPid].filter((pid) => pid && pid !== process.pid))].filter(pidAlive);
+  // Never kill our own process — nor the daemon that spawned us: when the daemon
+  // runs `start --fresh`, the pid file already contains *its* pid.
+  const targets = [...new Set([daemonPid, postmasterPid].filter((pid) => pid && pid !== process.pid && pid !== process.ppid))].filter(
+    pidAlive,
+  );
 
   if (!targets.length) return;
   console.log(`… stopping PostgreSQL still running from this cluster (pid ${targets.join(", ")})`);

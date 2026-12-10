@@ -93,6 +93,7 @@ pnpm db:seed                     # دادهٔ نمونه: محصول، دسته�
 | دستور | توضیح |
 | --- | --- |
 | `pnpm db:start` | روشن‌کردن Postgres جاسازی‌شده **در پس‌زمینه** (پیشنهادی) |
+| `pnpm db:start:fresh` | مثل `db:start` ولی کلاستر را پاک می‌کند و از نو با UTF8 می‌سازد (دادهٔ لوکال پاک می‌شود) |
 | `pnpm db:status` | وضعیت سرور، پورت، pid و مسیر لاگ (`accepting` / `starting up` / `not accepting`) |
 | `pnpm db:wait` | صبر تا وقتی سرور کوئری قبول کند (برای اسکریپت/CI) |
 | `pnpm db:stop` | خاموش‌کردن سرور — چه با `db:start` بالا آمده باشد چه با `db:local` |
