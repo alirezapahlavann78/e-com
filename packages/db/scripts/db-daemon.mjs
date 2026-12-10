@@ -75,11 +75,13 @@ async function probe() {
   }
 }
 
-const readPid = () => {
-  if (!existsSync(pidFile)) return null;
-  const pid = Number(readFileSync(pidFile, "utf8").trim());
+const readPidFile = (file) => {
+  if (!existsSync(file)) return null;
+  const pid = Number(readFileSync(file, "utf8").split(/\r?\n/)[0].trim());
   return Number.isInteger(pid) && pid > 0 ? pid : null;
 };
+
+const readPid = () => readPidFile(pidFile);
 
 const isAlive = (pid) => {
   try {
@@ -165,27 +167,30 @@ async function start() {
 }
 
 async function stop() {
-  const pid = readPid();
-  const state = pid ? "unknown" : await probe();
+  const daemonPid = readPid();
+  const postmasterPid = readPidFile(join(dataDir, "postmaster.pid"));
+  const targets = [...new Set([daemonPid, postmasterPid])].filter((pid) => pid && isAlive(pid));
 
-  if (!pid) {
+  if (!targets.length) {
     rmSync(pidFile, { force: true });
+    const state = await probe();
     console.log(
       state === "down"
         ? "✔ PostgreSQL is not running"
-        : `• something else is serving 127.0.0.1:${port} (started manually with pnpm db:local?) — stop it in its own terminal`,
+        : `• 127.0.0.1:${port} is served by a process that does not belong to this project — stop it from where it was started`,
     );
     return;
   }
 
-  if (process.platform === "win32") {
-    // Windows has no signal-based shutdown for detached processes.
-    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
-  } else {
-    try {
-      process.kill(-pid, "SIGTERM"); // whole process group: node + postgres
-    } catch {
+  console.log(`… stopping PostgreSQL (pid ${targets.join(", ")})`);
+  for (const pid of targets) {
+    if (process.platform === "win32") {
+      // Windows has no signal-based shutdown for detached processes.
+      spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    } else {
       try {
+        // SIGTERM first: a regular shutdown keeps the cluster clean (no recovery
+        // on the next start). postgres accepts it as "smart shutdown".
         process.kill(pid, "SIGTERM");
       } catch {
         /* already gone */
@@ -195,7 +200,7 @@ async function stop() {
 
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
-    if (!(await isPortOpen())) {
+    if (!(await isPortOpen()) && !targets.some(isAlive)) {
       rmSync(pidFile, { force: true });
       console.log("✔ PostgreSQL stopped");
       return;
@@ -204,19 +209,19 @@ async function stop() {
   }
 
   if (process.platform === "win32") {
-    // taskkill /T already took the whole tree down; the port usually frees up
-    // right after. Report rather than pretend everything is fine.
     rmSync(pidFile, { force: true });
-    console.warn("⚠ server tree killed, but the port is still busy — check Task Manager for a lingering postgres.exe");
+    console.warn("⚠ killed the server tree, but something still holds the port — check Task Manager for postgres.exe");
     return;
   }
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch {
-    /* already gone */
+  for (const pid of targets) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      /* already gone */
+    }
   }
   rmSync(pidFile, { force: true });
-  console.warn(`⚠ forced shutdown of pid ${pid}; the cluster may need recovery on the next start`);
+  console.warn(`⚠ forced shutdown (pid ${targets.join(", ")}); the cluster may need recovery on the next start`);
 }
 
 async function status() {
