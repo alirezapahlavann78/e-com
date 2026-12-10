@@ -95,7 +95,7 @@ pnpm db:seed                     # دادهٔ نمونه: محصول، دسته�
 | `pnpm db:start` | روشن‌کردن Postgres جاسازی‌شده **در پس‌زمینه** (پیشنهادی) |
 | `pnpm db:status` | وضعیت سرور، پورت، pid و مسیر لاگ (`accepting` / `starting up` / `not accepting`) |
 | `pnpm db:wait` | صبر تا وقتی سرور کوئری قبول کند (برای اسکریپت/CI) |
-| `pnpm db:stop` | خاموش‌کردن سروری که با `db:start` بالا آمده |
+| `pnpm db:stop` | خاموش‌کردن سرور — چه با `db:start` بالا آمده باشد چه با `db:local` |
 | `pnpm db:local` | روشن‌کردن Postgres جاسازی‌شده در ترمینالِ باز (داده در `packages/db/.pgdata`) |
 | `pnpm db:local:fresh` | پاک‌کردن کلاستر و ساخت دوباره با UTF8 (دادهٔ لوکال پاک می‌شود) |
 | `pnpm db:generate` | تولید Prisma Client |
@@ -298,6 +298,7 @@ pnpm --filter @ecom/api test                     # jest: refund-math، gateway-r
 | --- | --- | --- |
 | `Could not resolve host: github.com` | DNS/شبکهٔ سیستم، نه گیت | `nslookup github.com`، عوض‌کردن DNS (`1.1.1.1`)، VPN، `ipconfig /flushdns` |
 | `ECONNREFUSED 127.0.0.1:55432` / `P1001 Can't reach database server` | دیتابیس روشن نیست | `pnpm db:start` (پس‌زمینه) یا `pnpm db:local` در ترمینال جدا؛ بعد `pnpm db:setup && pnpm db:seed` |
+| `ENOTEMPTY` / `EPERM` روی `packages\db\.pgdata` هنگام `db:local:fresh` | ویندوز اجازهٔ حذف نمی‌دهد: سرور قبلی یا آنتی‌ویروس هنوز فایل‌ها را قفل کرده | `pnpm db:stop` و بعد `pnpm db:local:fresh` (از این نسخه `--fresh` خودش سرورِ زنده را می‌بندد؛ اگر باز هم قفل بود پوشه را به `.pgdata.stale-<timestamp>` منتقل می‌کند و کلاستر تازه می‌سازد) |
 | `57P03 the database system is starting up` | سرور بالا آمده ولی هنوز در حال startup/recovery است (بعد از خاموشی ناگهانی یا بوت ویندوز) | چند ثانیه صبر کنید؛ از نسخهٔ فعلی `db:setup`/`db:seed`/`user:*` خودشان تا ۹۰ ثانیه صبر می‌کنند. دستی: `pnpm db:wait` |
 | `22P05 ... WIN1252` | کلاستر با انکودینگ ویندوز ساخته شده | `pnpm db:reset` یا `pnpm db:local:fresh` |
 | `P2022` / `column ... does not exist` | دیتابیس از schema عقب است | `pnpm db:generate && pnpm --filter @ecom/db build && pnpm db:setup` |

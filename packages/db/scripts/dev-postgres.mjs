@@ -10,7 +10,8 @@
  * (WIN1252) and reject Persian inserts with `22P05`.
  */
 import EmbeddedPostgres from "embedded-postgres";
-import { mkdirSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -25,10 +26,143 @@ const user = process.env.PG_USER ?? "postgres";
 const password = process.env.PG_PASSWORD ?? "postgres";
 const database = process.env.PG_DATABASE ?? "ecom_melo";
 const fresh = process.argv.includes("--fresh");
+const logsDir = process.env.PG_LOGS_DIR ?? join(dirname(dataDir), ".pglogs");
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const pidAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+function killPidTree(pid) {
+  if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+  else {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      /* already gone */
+    }
+  }
+}
+
+const readPidFile = (file) => {
+  try {
+    const pid = Number(readFileSync(file, "utf8").split(/\r?\n/)[0].trim());
+    return Number.isInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Deletes (or at least moves aside) the cluster directory.
+ *
+ * Windows refuses to delete a directory while `postgres.exe` — or the antivirus
+ * scanning it — still holds a handle, which surfaces as `ENOTEMPTY`/`EPERM`.
+ */
+function removeClusterDir(dir) {
+  const attempt = () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+
+  try {
+    attempt();
+    return existsSync(dir) ? "retry" : "removed";
+  } catch {
+    /* fall through */
+  }
+  if (!existsSync(dir)) return "removed";
+
+  // Read-only attributes (files restored from archives) also block deletion.
+  clearReadOnlyAttributes(dir);
+  try {
+    attempt();
+    return existsSync(dir) ? "retry" : "removed";
+  } catch {
+    /* fall through */
+  }
+  if (!existsSync(dir)) return "removed";
+
+  // A locked cluster cannot be deleted, but the project can still start fresh.
+  const aside = `${dir}.stale-${Date.now()}`;
+  try {
+    renameSync(dir, aside);
+    return `renamed:${aside}`;
+  } catch {
+    return "failed";
+  }
+}
+
+function clearReadOnlyAttributes(dir) {
+  let entries = [];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    if (process.platform === "win32") {
+      try {
+        chmodSync(dir, 0o777);
+      } catch {
+        /* ignore */
+      }
+    }
+    return;
+  }
+  for (const entry of entries) {
+    const target = join(dir, entry.name);
+    try {
+      chmodSync(target, 0o666);
+    } catch {
+      /* ignore */
+    }
+    if (entry.isDirectory()) clearReadOnlyAttributes(target);
+  }
+}
+
+/** Stops a server that is still running from this cluster / this project. */
+async function stopStrayServer() {
+  const daemonPid = readPidFile(join(logsDir, "daemon.pid"));
+  const postmasterPid = readPidFile(join(dataDir, "postmaster.pid"));
+  const targets = [...new Set([daemonPid, postmasterPid].filter((pid) => pid && pid !== process.pid))].filter(pidAlive);
+
+  if (!targets.length) return;
+  console.log(`… stopping PostgreSQL still running from this cluster (pid ${targets.join(", ")})`);
+  for (const pid of targets) killPidTree(pid);
+
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline && targets.some(pidAlive)) await sleep(300);
+}
 
 if (fresh) {
-  rmSync(dataDir, { recursive: true, force: true });
-  console.log(`✔ removed existing cluster at ${dataDir}`);
+  await stopStrayServer();
+  let result = removeClusterDir(dataDir);
+  if (result === "retry") {
+    await sleep(1_500);
+    result = removeClusterDir(dataDir);
+  }
+  if (result === "failed") {
+    throw new Error(
+      [
+        `Could not delete the cluster directory ${dataDir}.`,
+        "A process (usually a running postgres.exe or an antivirus scanner) still holds files in it.",
+        "",
+        "Try in order:",
+        "  pnpm db:stop",
+        "  Get-Process postgres -ErrorAction SilentlyContinue | Stop-Process -Force    # PowerShell",
+        "  close every terminal that ran pnpm db:local / pnpm db:start, then retry",
+        "",
+        "Or start from a different folder without touching the locked one:",
+        '  $env:PG_DATA_DIR="$env:TEMP\\ecom-pg"; pnpm db:local',
+      ].join("\n"),
+    );
+  }
+  if (result.startsWith("renamed:")) {
+    console.warn(`⚠ the old cluster was locked; moved it to ${result.slice("renamed:".length)} and starting a new one`);
+  } else {
+    console.log(`✔ removed existing cluster at ${dataDir}`);
+  }
 }
 
 mkdirSync(dataDir, { recursive: true });
