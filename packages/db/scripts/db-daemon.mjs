@@ -15,7 +15,7 @@
  * `57P03 the database system is starting up`.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +38,7 @@ const logsDir = process.env.PG_LOGS_DIR ?? join(dbRoot, ".pglogs");
 const pidFile = join(logsDir, "daemon.pid");
 const logFile = join(logsDir, "postgres.log");
 const command = process.argv[2] ?? "status";
+const fresh = process.argv.includes("--fresh");
 const adminUrl = `postgresql://${user}:${password}@127.0.0.1:${port}/postgres`;
 
 const isPortOpen = (timeout = 800) =>
@@ -97,6 +98,36 @@ const logTail = (lines = 15) => {
   return readFileSync(logFile, "utf8").trimEnd().split(/\r?\n/).slice(-lines);
 };
 
+/**
+ * Waits for the *spawned* server to report readiness.
+ *
+ * Polling the port is not enough for `start --fresh`: the previous server is
+ * still answering while the new one deletes and re-initialises the cluster, so a
+ * successful probe can belong to the instance that is about to be shut down.
+ * The child writes `✔ PostgreSQL ready` to the log, so we wait for that line to
+ * appear after the offset where this run started appending.
+ */
+async function waitForReadyLine(offset, watchPid, timeoutMs = 180_000) {
+  const deadline = Date.now() + timeoutMs;
+  let announced = false;
+  while (Date.now() < deadline) {
+    if (watchPid && !isAlive(watchPid)) return "dead";
+    let fresh = "";
+    try {
+      fresh = readFileSync(logFile, "utf8").slice(offset);
+    } catch {
+      /* log not written yet */
+    }
+    if (/✔ PostgreSQL ready/.test(fresh) && (await probe()) === "ready") return "ready";
+    if (/starting \/|\[ERROR\]|initdb: error|✖/.test(fresh) && !announced) {
+      console.log("… the server reported a problem while starting; waiting for details");
+      announced = true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return "timeout";
+}
+
 async function waitUntilReady(watchPid, timeoutMs = 120_000) {
   const deadline = Date.now() + timeoutMs;
   let announced = false;
@@ -125,7 +156,7 @@ function failWithLog(message) {
 }
 
 async function start() {
-  const state = await probe();
+  const state = fresh ? "down" : await probe();
   if (state === "ready") {
     console.log(`✔ PostgreSQL already accepting queries on 127.0.0.1:${port}/${database}`);
     return;
@@ -141,9 +172,11 @@ async function start() {
   }
 
   mkdirSync(logsDir, { recursive: true });
+  const logOffset = existsSync(logFile) ? statSync(logFile).size : 0;
   const log = openSync(logFile, "a");
   const entry = process.env.PG_DAEMON_ENTRY ?? join(here, "dev-postgres.mjs");
-  const child = spawn(process.execPath, [entry], {
+  const args = fresh ? [entry, "--fresh"] : [entry];
+  const child = spawn(process.execPath, args, {
     cwd: dbRoot,
     detached: true,
     stdio: ["ignore", log, log],
@@ -153,8 +186,10 @@ async function start() {
   closeSync(log);
   writeFileSync(pidFile, `${child.pid}\n`);
 
-  process.stdout.write(`… starting PostgreSQL on 127.0.0.1:${port} (log: ${logFile})\n`);
-  const result = await waitUntilReady(child.pid);
+  process.stdout.write(
+    `… starting ${fresh ? "a fresh " : ""}PostgreSQL on 127.0.0.1:${port} (log: ${logFile})\n`,
+  );
+  const result = await waitForReadyLine(logOffset, child.pid);
   if (result !== "ready") {
     failWithLog(
       result === "dead" ? "the PostgreSQL process exited during startup" : "PostgreSQL did not accept queries in time",

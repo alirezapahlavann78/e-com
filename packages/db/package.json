@@ -26,7 +26,8 @@
     "db:start": "node scripts/db-daemon.mjs start",
     "db:stop": "node scripts/db-daemon.mjs stop",
     "db:status": "node scripts/db-daemon.mjs status",
-    "db:wait": "node scripts/wait-for-db.mjs"
+    "db:wait": "node scripts/wait-for-db.mjs",
+    "db:start:fresh": "node scripts/db-daemon.mjs start --fresh"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
