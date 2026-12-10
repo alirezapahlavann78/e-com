@@ -21,6 +21,7 @@
     "db:start": "pnpm --filter @ecom/db db:start",
     "db:stop": "pnpm --filter @ecom/db db:stop",
     "db:status": "pnpm --filter @ecom/db db:status",
+    "db:wait": "pnpm --filter @ecom/db db:wait",
     "db:setup": "pnpm --filter @ecom/db db:setup",
     "db:reset": "pnpm --filter @ecom/db db:reset",
     "db:local:fresh": "pnpm --filter @ecom/db db:local:fresh",
