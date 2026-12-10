@@ -12,6 +12,7 @@
 import { randomBytes, scryptSync } from "node:crypto";
 import pg from "pg";
 import { loadEnv } from "./load-env.mjs";
+import { waitForDatabase } from "./wait-for-db.mjs";
 
 loadEnv();
 
@@ -36,6 +37,7 @@ const hashPassword = (value) => {
 const quote = (identifier) => `"${identifier.replace(/"/g, '""')}"`;
 
 async function main() {
+  await waitForDatabase(url, { timeoutMs: 30_000 });
   const client = new pg.Client({ connectionString: url, options: "-c client_encoding=UTF8" });
   await client.connect();
 

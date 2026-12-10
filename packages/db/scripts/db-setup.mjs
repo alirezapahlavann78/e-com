@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { loadEnv } from "./load-env.mjs";
 import { schemaColumns, schemaToSql } from "./schema-to-sql.mjs";
+import { waitForDatabase } from "./wait-for-db.mjs";
 
 loadEnv();
 
@@ -149,6 +150,10 @@ async function repairDrift(client, schemaSource) {
 }
 
 async function main() {
+  // A freshly started (or crash-recovered) cluster answers with
+  // `57P03 the database system is starting up` for a while; give it time
+  // instead of reporting a connection failure.
+  await waitForDatabase(targetUrl(url, "postgres"));
   const { recreated } = await ensureDatabase(url);
   const client = new pg.Client({ connectionString: url, ...clientOptions });
   await client.connect();

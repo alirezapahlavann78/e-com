@@ -64,7 +64,7 @@ pnpm db:stop       # هر وقت کارتان تمام شد
 ```
 
 `db:start` سرور را detached اجرا می‌کند، تا وقتی پورت پاسخ بدهد صبر می‌کند، pid را در
-`packages/db/.pgdata/daemon.pid` و لاگ را در `packages/db/.pgdata/postgres.log` می‌گذارد.
+`packages/db/.pglogs/daemon.pid` و لاگ را در `packages/db/.pglogs/postgres.log` می‌گذارد.
 
 **گزینهٔ دیگر — جلوِ چشم، در ترمینال جدا (باز نگه دار):**
 
@@ -78,7 +78,7 @@ pnpm db:local
 ✔ PostgreSQL ready on postgresql://postgres:postgres@127.0.0.1:55432/ecom_melo (db encoding: UTF8)
 ```
 
-> اگر `pnpm db:start` بالا نیامد، ۱۵ خط آخر `packages/db/.pgdata/postgres.log` را ببینید؛
+> اگر `pnpm db:start` بالا نیامد، ۱۵ خط آخر `packages/db/.pglogs/postgres.log` را ببینید؛
 > اغلب آنتی‌ویروس مسیر باینری‌های `embedded-postgres` را بلاک می‌کند و راه‌حل، Docker است.
 
 **ترمینال ۲ — ساخت ساختار و دادهٔ نمونه:**
@@ -93,7 +93,8 @@ pnpm db:seed                     # دادهٔ نمونه: محصول، دسته�
 | دستور | توضیح |
 | --- | --- |
 | `pnpm db:start` | روشن‌کردن Postgres جاسازی‌شده **در پس‌زمینه** (پیشنهادی) |
-| `pnpm db:status` | وضعیت سرور، پورت، pid و مسیر لاگ |
+| `pnpm db:status` | وضعیت سرور، پورت، pid و مسیر لاگ (`accepting` / `starting up` / `not accepting`) |
+| `pnpm db:wait` | صبر تا وقتی سرور کوئری قبول کند (برای اسکریپت/CI) |
 | `pnpm db:stop` | خاموش‌کردن سروری که با `db:start` بالا آمده |
 | `pnpm db:local` | روشن‌کردن Postgres جاسازی‌شده در ترمینالِ باز (داده در `packages/db/.pgdata`) |
 | `pnpm db:local:fresh` | پاک‌کردن کلاستر و ساخت دوباره با UTF8 (دادهٔ لوکال پاک می‌شود) |
@@ -297,6 +298,7 @@ pnpm --filter @ecom/api test                     # jest: refund-math، gateway-r
 | --- | --- | --- |
 | `Could not resolve host: github.com` | DNS/شبکهٔ سیستم، نه گیت | `nslookup github.com`، عوض‌کردن DNS (`1.1.1.1`)، VPN، `ipconfig /flushdns` |
 | `ECONNREFUSED 127.0.0.1:55432` / `P1001 Can't reach database server` | دیتابیس روشن نیست | `pnpm db:start` (پس‌زمینه) یا `pnpm db:local` در ترمینال جدا؛ بعد `pnpm db:setup && pnpm db:seed` |
+| `57P03 the database system is starting up` | سرور بالا آمده ولی هنوز در حال startup/recovery است (بعد از خاموشی ناگهانی یا بوت ویندوز) | چند ثانیه صبر کنید؛ از نسخهٔ فعلی `db:setup`/`db:seed`/`user:*` خودشان تا ۹۰ ثانیه صبر می‌کنند. دستی: `pnpm db:wait` |
 | `22P05 ... WIN1252` | کلاستر با انکودینگ ویندوز ساخته شده | `pnpm db:reset` یا `pnpm db:local:fresh` |
 | `P2022` / `column ... does not exist` | دیتابیس از schema عقب است | `pnpm db:generate && pnpm --filter @ecom/db build && pnpm db:setup` |
 | `column "paymentId" referenced in foreign key constraint does not exist` هنگام `db:setup` | دیتابیس قدیمی است و جدولش (مثلاً `Refund`) ستون تازهٔ schema را ندارد | دیتابیس را از نو بسازید: `pnpm db:reset && pnpm db:seed` — یا اگر داده مهم است، اول `ALTER TABLE "Refund" ADD COLUMN "paymentId" TEXT;` و بعد `pnpm db:setup`. از نسخهٔ فعلی، `db:setup` خودش این ستون‌ها را قبل از کلیدهای خارجی تعمیر می‌کند. |
