@@ -16,17 +16,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { loadEnv } from "./load-env.mjs";
+import { activeDataDir, dbRoot, logsDir, newClusterDir, setActiveDataDir } from "./paths.mjs";
 
 loadEnv();
 
-const here = dirname(fileURLToPath(import.meta.url));
-const dataDir = process.env.PG_DATA_DIR ?? join(here, "..", ".pgdata");
 const port = Number(process.env.PG_PORT ?? 55432);
 const user = process.env.PG_USER ?? "postgres";
 const password = process.env.PG_PASSWORD ?? "postgres";
 const database = process.env.PG_DATABASE ?? "ecom_melo";
 const fresh = process.argv.includes("--fresh");
-const logsDir = process.env.PG_LOGS_DIR ?? join(dirname(dataDir), ".pglogs");
+let dataDir = activeDataDir();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -60,39 +59,28 @@ const readPidFile = (file) => {
 };
 
 /**
- * Deletes (or at least moves aside) the cluster directory.
+ * Best-effort removal of a cluster directory.
  *
  * Windows refuses to delete a directory while `postgres.exe` — or the antivirus
- * scanning it — still holds a handle, which surfaces as `ENOTEMPTY`/`EPERM`.
+ * scanning it — still holds a handle (`ENOTEMPTY`/`EPERM`). Failing here is not
+ * fatal any more: `--fresh` simply starts a new cluster in another directory and
+ * leaves the old one behind.
  */
-function removeClusterDir(dir) {
-  const attempt = () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
-
+function tryRemoveClusterDir(dir) {
+  const attempt = () => rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 150 });
   try {
     attempt();
-    return existsSync(dir) ? "retry" : "removed";
+    return existsSync(dir) ? "locked" : "removed";
   } catch {
-    /* fall through */
+    /* try harder below */
   }
   if (!existsSync(dir)) return "removed";
-
-  // Read-only attributes (files restored from archives) also block deletion.
   clearReadOnlyAttributes(dir);
   try {
     attempt();
-    return existsSync(dir) ? "retry" : "removed";
+    return existsSync(dir) ? "locked" : "removed";
   } catch {
-    /* fall through */
-  }
-  if (!existsSync(dir)) return "removed";
-
-  // A locked cluster cannot be deleted, but the project can still start fresh.
-  const aside = `${dir}.stale-${Date.now()}`;
-  try {
-    renameSync(dir, aside);
-    return `renamed:${aside}`;
-  } catch {
-    return "failed";
+    return "locked";
   }
 }
 
@@ -100,14 +88,7 @@ function clearReadOnlyAttributes(dir) {
   let entries = [];
   try {
     entries = readdirSync(dir, { withFileTypes: true });
-  } catch (error) {
-    if (process.platform === "win32") {
-      try {
-        chmodSync(dir, 0o777);
-      } catch {
-        /* ignore */
-      }
-    }
+  } catch {
     return;
   }
   for (const entry of entries) {
@@ -122,9 +103,9 @@ function clearReadOnlyAttributes(dir) {
 }
 
 /** Stops a server that is still running from this cluster / this project. */
-async function stopStrayServer() {
-  const daemonPid = readPidFile(join(logsDir, "daemon.pid"));
-  const postmasterPid = readPidFile(join(dataDir, "postmaster.pid"));
+async function stopStrayServer(dir) {
+  const daemonPid = readPidFile(join(logsDir(), "daemon.pid"));
+  const postmasterPid = readPidFile(join(dir, "postmaster.pid"));
   // Never kill our own process — nor the daemon that spawned us: when the daemon
   // runs `start --fresh`, the pid file already contains *its* pid.
   const targets = [...new Set([daemonPid, postmasterPid].filter((pid) => pid && pid !== process.pid && pid !== process.ppid))].filter(
@@ -140,34 +121,43 @@ async function stopStrayServer() {
 }
 
 if (fresh) {
-  await stopStrayServer();
-  let result = removeClusterDir(dataDir);
-  if (result === "retry") {
-    await sleep(1_500);
-    result = removeClusterDir(dataDir);
-  }
-  if (result === "failed") {
-    throw new Error(
-      [
-        `Could not delete the cluster directory ${dataDir}.`,
-        "A process (usually a running postgres.exe or an antivirus scanner) still holds files in it.",
-        "",
-        "Try in order:",
-        "  pnpm db:stop",
-        "  Get-Process postgres -ErrorAction SilentlyContinue | Stop-Process -Force    # PowerShell",
-        "  close every terminal that ran pnpm db:local / pnpm db:start, then retry",
-        "",
-        "Or start from a different folder without touching the locked one:",
-        '  $env:PG_DATA_DIR="$env:TEMP\\ecom-pg"; pnpm db:local',
-      ].join("\n"),
+  const previous = dataDir;
+  await stopStrayServer(previous);
+
+  // Never delete in place on Windows: a stale postgres.exe can hold the folder
+  // for minutes and `rmSync`/`renameSync` both fail. Start a new cluster instead
+  // and remember it for the following commands.
+  dataDir = newClusterDir();
+  setActiveDataDir(dataDir);
+  console.log(`✔ new cluster directory: ${dataDir}`);
+
+  const removal = tryRemoveClusterDir(previous);
+  if (removal === "removed") {
+    console.log(`✔ removed the previous cluster at ${previous}`);
+  } else if (existsSync(previous) && previous !== dataDir) {
+    console.warn(
+      `⚠ kept the previous cluster at ${previous} (locked by another process, safe to delete later)`,
     );
   }
-  if (result.startsWith("renamed:")) {
-    console.warn(`⚠ the old cluster was locked; moved it to ${result.slice("renamed:".length)} and starting a new one`);
-  } else {
-    console.log(`✔ removed existing cluster at ${dataDir}`);
+}
+
+/** Removes clusters left behind by earlier `--fresh` runs when they are free. */
+function cleanupStaleClusters(activeDir) {
+  let entries = [];
+  try {
+    entries = readdirSync(dbRoot, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith(".pgdata-")) continue;
+    const full = join(dbRoot, entry.name);
+    if (full === activeDir) continue;
+    if (tryRemoveClusterDir(full) === "removed") console.log(`✔ removed stale cluster ${entry.name}`);
   }
 }
+
+if (!fresh) cleanupStaleClusters(dataDir);
 
 mkdirSync(dataDir, { recursive: true });
 

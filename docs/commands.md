@@ -105,6 +105,16 @@ pnpm db:seed                     # دادهٔ نمونه: محصول، دسته�
 | `pnpm db:seed` | دادهٔ نمونه؛ چندبار اجرا بی‌خطر است |
 | `pnpm setup` | زنجیرهٔ کامل: generate + build + setup + seed (دیتابیس باید روشن باشد) |
 
+### کلاستر و پوشهٔ داده
+
+- پیش‌فرض: `packages/db/.pgdata` (مگر `PG_DATA_DIR` ست شده باشد).
+- `pnpm db:start:fresh` دیگر پوشهٔ قبلی را به‌زور حذف نمی‌کند: یک پوشهٔ تازه
+  `.pgdata-<timestamp>` می‌سازد و مسیر فعال را در `packages/db/.pglogs/data-dir` ثبت می‌کند؛
+  همهٔ دستورهای بعدی (`db:start`, `db:stop`, `db:local`, `db:status`) همان را می‌خوانند.
+- پوشهٔ قبلی اگر آزاد باشد حذف می‌شود؛ اگر ویندوز/آنتی‌ویروس قفلش کرده باشد، دست‌نخورده می‌ماند و
+  فقط یک هشدار چاپ می‌شود (بعداً می‌توانید دستی پاکش کنید). اجرای بعدی `db:start` تلاش می‌کند
+  پوشه‌های `.pgdata-*` بلااستفاده را جمع کند.
+
 > **تغییر برند:** نام دیتابیس پیش‌فرض حالا `ecom_melo` است. اگر دیتابیس قبلی (`ecom_aghaci`) را با داده
 > دارید، یا `DATABASE_URL` را دست نزنید یا یک‌بار نامش را عوض کنید:
 > ```powershell
@@ -299,7 +309,7 @@ pnpm --filter @ecom/api test                     # jest: refund-math، gateway-r
 | --- | --- | --- |
 | `Could not resolve host: github.com` | DNS/شبکهٔ سیستم، نه گیت | `nslookup github.com`، عوض‌کردن DNS (`1.1.1.1`)، VPN، `ipconfig /flushdns` |
 | `ECONNREFUSED 127.0.0.1:55432` / `P1001 Can't reach database server` | دیتابیس روشن نیست | `pnpm db:start` (پس‌زمینه) یا `pnpm db:local` در ترمینال جدا؛ بعد `pnpm db:setup && pnpm db:seed` |
-| `ENOTEMPTY` / `EPERM` روی `packages\db\.pgdata` هنگام `db:local:fresh` | ویندوز اجازهٔ حذف نمی‌دهد: سرور قبلی یا آنتی‌ویروس هنوز فایل‌ها را قفل کرده | `pnpm db:stop` و بعد `pnpm db:local:fresh` (از این نسخه `--fresh` خودش سرورِ زنده را می‌بندد؛ اگر باز هم قفل بود پوشه را به `.pgdata.stale-<timestamp>` منتقل می‌کند و کلاستر تازه می‌سازد) |
+| `ENOTEMPTY` / `EPERM` روی `packages\db\.pgdata` | ویندوز اجازهٔ حذف نمی‌دهد چون سرور قبلی/آنتی‌ویروس فایل‌ها را قفل کرده | از نسخهٔ فعلی لازم نیست حذف شود: `pnpm db:start:fresh` کلاستر تازه در پوشه‌ای جدید می‌سازد و مسیر را در `.pglogs/data-dir` ثبت می‌کند؛ پوشهٔ قفل‌شده بعداً قابل حذف دستی است |
 | `57P03 the database system is starting up` | سرور بالا آمده ولی هنوز در حال startup/recovery است (بعد از خاموشی ناگهانی یا بوت ویندوز) | چند ثانیه صبر کنید؛ از نسخهٔ فعلی `db:setup`/`db:seed`/`user:*` خودشان تا ۹۰ ثانیه صبر می‌کنند. دستی: `pnpm db:wait` |
 | `22P05 ... WIN1252` | کلاستر با انکودینگ ویندوز ساخته شده | `pnpm db:reset` یا `pnpm db:local:fresh` |
 | `P2022` / `column ... does not exist` | دیتابیس از schema عقب است | `pnpm db:generate && pnpm --filter @ecom/db build && pnpm db:setup` |

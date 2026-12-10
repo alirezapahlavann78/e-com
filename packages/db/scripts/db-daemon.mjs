@@ -21,12 +21,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { loadEnv } from "./load-env.mjs";
+import { activeDataDir, logsDir, pointerFile } from "./paths.mjs";
 
 loadEnv();
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dbRoot = join(here, "..");
-const dataDir = process.env.PG_DATA_DIR ?? join(dbRoot, ".pgdata");
+const dataDir = activeDataDir();
 const port = Number(process.env.PG_PORT ?? 55432);
 const database = process.env.PG_DATABASE ?? "ecom_melo";
 const user = process.env.PG_USER ?? "postgres";
@@ -34,9 +35,8 @@ const password = process.env.PG_PASSWORD ?? "postgres";
 // Logs and the pid file live next to the cluster, never inside it: writing them
 // into `.pgdata` before the first start would make `initdb` refuse the directory
 // ("exists but is not empty") on a fresh checkout.
-const logsDir = process.env.PG_LOGS_DIR ?? join(dbRoot, ".pglogs");
-const pidFile = join(logsDir, "daemon.pid");
-const logFile = join(logsDir, "postgres.log");
+const pidFile = join(logsDir(), "daemon.pid");
+const logFile = join(logsDir(), "postgres.log");
 const command = process.argv[2] ?? "status";
 const fresh = process.argv.includes("--fresh");
 const adminUrl = `postgresql://${user}:${password}@127.0.0.1:${port}/postgres`;
@@ -171,7 +171,7 @@ async function start() {
     process.exit(1);
   }
 
-  mkdirSync(logsDir, { recursive: true });
+  mkdirSync(logsDir(), { recursive: true });
   const logOffset = existsSync(logFile) ? statSync(logFile).size : 0;
   const log = openSync(logFile, "a");
   const entry = process.env.PG_DAEMON_ENTRY ?? join(here, "dev-postgres.mjs");
@@ -268,7 +268,7 @@ async function status() {
     ["queries", state === "ready" ? "accepting" : state === "starting" ? "starting up (recovery)" : "not accepting"],
     ["daemon", pid ? `pid ${pid}${isAlive(pid) ? " (alive)" : " (dead)"}` : "— (not started with db:start)"],
     ["data dir", dataDir],
-    ["pid file", pidFile],
+    ["pointer", pointerFile()],
     ["log", logFile],
   ];
   for (const [key, value] of rows) console.log(`${key.padEnd(10)} ${value}`);
